@@ -8,7 +8,7 @@ Native legacy iPod accessory integration for Android head units. The physical iP
 
 ## Build
 
-Install JDK 17 and Android SDK 35. The checked-in Gradle wrapper downloads pinned Gradle 8.10.2. From the repository root:
+Install JDK 17 and Android SDK 35. The checked-in Gradle wrapper downloads the checksum-pinned Gradle version in `gradle/wrapper/gradle-wrapper.properties`. From the repository root:
 
 ```sh
 bash scripts/verify.sh

@@ -3,9 +3,15 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 gradle_cmd=./gradlew
+# The wrapper properties are the single source of truth; Android Studio can update them.
+wrapper=gradle/wrapper/gradle-wrapper.properties
+distribution="$(sed -n 's/^distributionUrl=//p' "$wrapper")"
+expected="$(printf '%s\n' "$distribution" | tr -d '\\' | sed -nE 's@^https://services\.gradle\.org/distributions/gradle-([0-9]+\.[0-9]+(\.[0-9]+)?)-bin\.zip$@\1@p')"
+checksum="$(sed -n 's/^distributionSha256Sum=//p' "$wrapper")"
+[[ -n "$expected" && "$checksum" =~ ^[0-9a-fA-F]{64}$ ]] || { echo "Expected an official, checksum-pinned Gradle binary distribution" >&2; exit 1; }
 version="$("$gradle_cmd" --version)"
 printf '%s\n' "$version"
-grep -q '^Gradle 8\.10\.2$' <<<"$version" || { echo "Expected Gradle 8.10.2" >&2; exit 1; }
+grep -Fxq "Gradle $expected" <<<"$version" || { echo "Expected Gradle $expected" >&2; exit 1; }
 sdk="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-}}"
 if [[ -z "$sdk" || ! -f "$sdk/platforms/android-35/android.jar" ]]; then
   echo "Set ANDROID_HOME to an SDK containing Android platform 35." >&2
