@@ -4,6 +4,8 @@ import android.app.Activity;
 import android.app.Instrumentation;
 import android.content.res.Configuration;
 import android.graphics.Bitmap;
+import android.graphics.BitmapFactory;
+import android.os.ParcelFileDescriptor;
 import android.graphics.Rect;
 import android.os.SystemClock;
 import android.view.InputDevice;
@@ -18,6 +20,7 @@ import org.junit.Test;
 import org.junit.runner.RunWith;
 import java.io.File;
 import java.io.FileOutputStream;
+import java.io.InputStream;
 import java.util.concurrent.atomic.AtomicReference;
 import static org.junit.Assert.*;
 
@@ -46,7 +49,10 @@ public final class PlayerSmokeTest {
             View view=find(activity.getWindow().getDecorView(),label,clickable);
             if(view!=null){
                 Rect rect=new Rect();
-                if(view.getGlobalVisibleRect(rect) && !rect.isEmpty())result.set(rect);
+                if(view.getLocalVisibleRect(rect) && !rect.isEmpty()){
+                    int[] location=new int[2];view.getLocationOnScreen(location);
+                    rect.offset(location[0],location[1]);result.set(rect);
+                }
             }
         });
         return result.get();
@@ -72,12 +78,18 @@ public final class PlayerSmokeTest {
     }
     private void screenshot(String name)throws Exception{
         inst.waitForIdleSync();SystemClock.sleep(250);
-        Bitmap bitmap=inst.getUiAutomation().takeScreenshot();
-        assertNotNull("Screenshot unavailable",bitmap);
+        // Android 8's headless emulator can return null from UiAutomation.takeScreenshot.
+        // Capture via the same compositor screencap command used by adb, and verify PNG.
         File file=new File(inst.getTargetContext().getFilesDir(),"ui-"+mode+"-"+name+".png");
-        try(FileOutputStream out=new FileOutputStream(file)){
-            assertTrue("Screenshot not written",bitmap.compress(Bitmap.CompressFormat.PNG,100,out));
-        }finally{bitmap.recycle();}
+        try(InputStream in=new ParcelFileDescriptor.AutoCloseInputStream(
+                inst.getUiAutomation().executeShellCommand("screencap -p"));
+                FileOutputStream out=new FileOutputStream(file)){
+            byte[] buffer=new byte[8192];int n;
+            while((n=in.read(buffer))!=-1)out.write(buffer,0,n);
+        }
+        Bitmap bitmap=BitmapFactory.decodeFile(file.getAbsolutePath());
+        assertNotNull("Invalid screenshot: "+name,bitmap);
+        bitmap.recycle();
     }
     @Test public void playerNavigationAndPlayback()throws Exception{
         try(ActivityScenario<MainActivity> scenario=ActivityScenario.launch(MainActivity.class)){
