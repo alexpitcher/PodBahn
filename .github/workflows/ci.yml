@@ -10,8 +10,19 @@ concurrency:
   group: podbahn-ci-${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
 jobs:
+  runner-smoke:
+    name: Hosted runner starts
+    runs-on: ubuntu-latest
+    timeout-minutes: 3
+    steps:
+      - name: Runner environment
+        run: |
+          echo "Hosted runner executing steps"
+          uname -a
+          command -v java
+          command -v sdkmanager || true
   build:
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-latest
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
@@ -27,7 +38,7 @@ jobs:
       - name: Install SDK platform
         run: sdkmanager 'platforms;android-35' 'build-tools;35.0.0'
       - name: Test, lint and assemble
-        run: gradle --no-daemon :app:testDebugUnitTest :app:lintDebug :app:assembleDebug
+        run: gradle --no-daemon --stacktrace :app:testDebugUnitTest :app:lintDebug :app:assembleDebug
       - name: APK
         uses: actions/upload-artifact@v4
         with:
