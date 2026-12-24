@@ -10,7 +10,7 @@ adb shell settings put system user_rotation 0
 
 collect_screenshots() {
   local mode="$1"
-  for name in diagnostics player-paused player-playing next-track library-tracks library-albums library-album-tracks selected-track returned; do
+  for name in diagnostics player-paused player-playing next-track library-tracks library-albums library-album-tracks selected-track returned failure; do
     local file="ui-$mode-$name.png"
     # Android 8 only provides test as a shell builtin; run-as cannot exec it.
     # Read the file directly using absolute cat and validate on the host.

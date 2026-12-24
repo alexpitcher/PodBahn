@@ -28,6 +28,7 @@ import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.platform.LocalInspectionMode
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
@@ -71,8 +72,10 @@ fun PlayerScreen(
     var group by rememberSaveable { mutableStateOf<String?>(null) }
     val listState = rememberLazyListState()
     LaunchedEffect(mode, group) { listState.scrollToItem(0) }
-    BackHandler(browsing) {
-        if (group != null) group = null else browsing = false
+    if (!LocalInspectionMode.current) {
+        BackHandler(browsing) {
+            if (group != null) group = null else browsing = false
+        }
     }
     BoxWithConstraints(modifier.fillMaxSize().background(Asphalt).safeDrawingPadding().padding(horizontal = 16.dp, vertical = 8.dp)) {
         val wide = maxWidth >= 700.dp && maxWidth > maxHeight
@@ -175,14 +178,21 @@ private fun Playback(state: PlayerUiState, onToggle: () -> Unit, onPrevious: () 
         val minHeight = if (scroll) maxHeight else 0.dp
         Column((if (scroll) Modifier.verticalScroll(rememberScrollState()) else Modifier)
             .fillMaxWidth().heightIn(min = minHeight).padding(horizontal = 8.dp, vertical = 10.dp),
-            verticalArrangement = Arrangement.spacedBy(12.dp, Alignment.CenterVertically)) {
-            Text(if (state.library.isEmpty()) "NOW PLAYING" else "NOW PLAYING · ${state.index + 1} / ${state.library.size}", color = Amber,
-                fontSize = 14.sp, fontWeight = FontWeight.Medium, letterSpacing = 1.sp, modifier = Modifier.testTag("track-position"))
+            verticalArrangement = Arrangement.spacedBy(9.dp, Alignment.CenterVertically)) {
+            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Text(if (state.library.isEmpty()) "NOW PLAYING" else "NOW PLAYING · ${state.index + 1} / ${state.library.size}", color = Amber,
+                    fontSize = 13.sp, fontWeight = FontWeight.Medium, letterSpacing = 0.5.sp,
+                    modifier = Modifier.weight(1f).testTag("track-position"))
+                Text(state.error ?: if (state.playing) "PLAYING (SIMULATED)" else "PAUSED",
+                    color = if (state.error != null) MaterialTheme.colorScheme.error else Muted,
+                    fontSize = 12.sp, modifier = Modifier.testTag("playback-state"))
+            }
             Text(state.title, fontSize = 38.sp, lineHeight = 44.sp, fontWeight = FontWeight.SemiBold,
                 color = Ink, maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.testTag("track-title"))
             Text(state.artist, color = Ink, fontSize = 23.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
             Text(state.album, color = Muted, fontSize = 17.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            Spacer(Modifier.height(10.dp))
+            Spacer(Modifier.height(4.dp))
             val progress = if (state.durationMs > 0) (state.elapsedMs.toFloat() / state.durationMs).coerceIn(0f, 1f) else 0f
             Box(Modifier.fillMaxWidth().height(7.dp).progressSemantics(progress).clip(RoundedCornerShape(4.dp)).background(Raised)) {
                 Box(Modifier.fillMaxWidth(progress).fillMaxHeight().background(Amber))
@@ -197,9 +207,6 @@ private fun Playback(state: PlayerUiState, onToggle: () -> Unit, onPrevious: () 
                     if (state.playing) "pause" else "play", true)
                 MediaControl("Next", onNext, Modifier.weight(1f).testTag("next"), "next")
             }
-            Text(state.error ?: if (state.playing) "PLAYING (SIMULATED)" else "PAUSED",
-                color = if (state.error != null) MaterialTheme.colorScheme.error else Muted,
-                fontSize = 13.sp, modifier = Modifier.testTag("playback-state"))
         }
     }
 }
