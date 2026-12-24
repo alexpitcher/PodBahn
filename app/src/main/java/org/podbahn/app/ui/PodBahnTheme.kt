@@ -9,7 +9,7 @@ import androidx.compose.ui.graphics.Color
 val Asphalt = Color(0xFF141516)
 val Panel = Color(0xFF202224)
 val Raised = Color(0xFF2C2F31)
-val Amber = Color(0xFFE7A05A)
+val Amber = Color(0xFF67A9F5)
 val Ink = Color(0xFFF4F2EE)
 val Muted = Color(0xFFB7BCBF)
 val Selected = Color(0xFF3C3026)
