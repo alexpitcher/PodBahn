@@ -12,8 +12,10 @@ collect_screenshots() {
   local mode="$1"
   for name in diagnostics player-paused player-playing next-track selected-track returned; do
     local file="ui-$mode-$name.png"
-    if adb shell run-as org.podbahn.app test -s "files/$file"; then
-      adb exec-out run-as org.podbahn.app cat "files/$file" > "emulator-evidence/$file"
+    # Android 8 only provides test as a shell builtin; run-as cannot exec it.
+    # Read the file directly using absolute cat and validate on the host.
+    if ! adb exec-out run-as org.podbahn.app /system/bin/cat "files/$file" > "emulator-evidence/$file"; then
+      rm -f "emulator-evidence/$file"
     fi
   done
 }
@@ -35,6 +37,11 @@ for mode in landscape portrait; do
   # am instrument can exit zero on test failure. Require the runner's actual success summary.
   grep -Eq '^OK \(1 test\)' "emulator-evidence/$mode-test.txt"
   for name in diagnostics player-paused player-playing next-track selected-track returned; do
-    test -s "emulator-evidence/ui-$mode-$name.png"
+    python3 - "emulator-evidence/ui-$mode-$name.png" <<'PY'
+import pathlib, sys
+p = pathlib.Path(sys.argv[1])
+if not p.is_file() or p.stat().st_size < 24 or p.read_bytes()[:8] != b"\x89PNG\r\n\x1a\n":
+    raise SystemExit("Missing or invalid PNG: " + str(p))
+PY
   done
 done
