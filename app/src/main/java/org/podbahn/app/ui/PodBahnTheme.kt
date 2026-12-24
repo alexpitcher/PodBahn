@@ -1,0 +1,31 @@
+package org.podbahn.app.ui
+
+import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.darkColorScheme
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.graphics.Color
+
+// Start here to change PodBahn's colours across the entire app.
+val Asphalt = Color(0xFF141516)
+val Panel = Color(0xFF202224)
+val Raised = Color(0xFF2C2F31)
+val Amber = Color(0xFFE7A05A)
+val Ink = Color(0xFFF4F2EE)
+val Muted = Color(0xFFB7BCBF)
+val Selected = Color(0xFF3C3026)
+
+@Composable
+fun PodBahnTheme(content: @Composable () -> Unit) {
+    MaterialTheme(
+        colorScheme = darkColorScheme(
+            primary = Amber, onPrimary = Asphalt,
+            background = Asphalt, onBackground = Ink,
+            surface = Panel, onSurface = Ink,
+            surfaceVariant = Raised, onSurfaceVariant = Muted,
+            secondary = Amber, onSecondary = Asphalt,
+            outline = Color(0xFF505457),
+            error = Color(0xFFFFB4AB)
+        ),
+        content = content
+    )
+}
