@@ -110,7 +110,7 @@ fun AluminiumLab(exit:()->Unit) {
     fun play(i:Int) { track=i;seconds=0;playing=true;mode=1 }
     BackHandler { if(mode==0) exit() else mode=0 }
     Column(Modifier.fillMaxSize().background(Color.Black).safeDrawingPadding()) {
-        Row(Modifier.fillMaxWidth().background(silver).padding(10.dp),verticalAlignment=Alignment.CenterVertically,
+        Row(Modifier.fillMaxWidth().background(if(mode==0) glass else silver).padding(10.dp),verticalAlignment=Alignment.CenterVertically,
             horizontalArrangement=Arrangement.spacedBy(8.dp)) {
             Key("‹  Demo","lab-exit",action=exit)
             Spacer(Modifier.weight(1f))
@@ -121,33 +121,51 @@ fun AluminiumLab(exit:()->Unit) {
                 }
             }
             Spacer(Modifier.weight(1f))
-            Text("SILENT DEMO",color=dark,fontWeight=FontWeight.Bold,fontSize=12.sp)
+            Text("SILENT DEMO",color=if(mode==0) Color.LightGray else dark,fontWeight=FontWeight.Bold,fontSize=12.sp)
         }
-        BoxWithConstraints(Modifier.fillMaxWidth().weight(1f).background(Brush.verticalGradient(listOf(Color(0xff1c2027),Color.Black)))) {
+        BoxWithConstraints(Modifier.fillMaxWidth().weight(1f).background(Brush.verticalGradient(listOf(if(mode==0) Color.Black else Color(0xff1c2027),Color.Black)))) {
             val w=maxWidth
             val h=maxHeight
             if(mode==0) {
-                val side=minOf(h*0.70f,w*0.39f)
+                val side=minOf(h*0.74f,w*0.41f)
                 HorizontalPager(state=pager,pageSize=PageSize.Fixed(side),contentPadding=PaddingValues(horizontal=(w-side)/2),
-                    pageSpacing= -side*0.32f,beyondViewportPageCount=3,modifier=Modifier.fillMaxSize().testTag("shelf"),
-                    verticalAlignment=Alignment.Top) { i ->
-                    val offset=i-pager.currentPage-pager.currentPageOffsetFraction
-                    val d=abs(offset).coerceAtMost(1f)
-                    Column(Modifier.padding(top=14.dp).zIndex(10f-abs(offset)).graphicsLayer {
-                        cameraDistance=12*density
-                        rotationY= -offset.coerceIn(-1f,1f)*54
-                        scaleX=1f-d*0.18f;scaleY=scaleX
-                        translationX=offset.coerceIn(-1f,1f)*side.toPx()*0.13f
-                    }) {
-                        Image(covers[i],albums[i],Modifier.size(side).border(1.dp,Color(0x55ffffff)).testTag("sleeve-"+i).clickable {
-                            if(i==pager.currentPage) { select(i);mode=2 }
-                            else scope.launch { pager.animateScrollToPage(i) }
-                        })
-                        Box(Modifier.width(side).height(h-side-14.dp).clipToBounds().alpha(0.42f)) {
-                            Image(covers[i],null,Modifier.align(Alignment.TopCenter).wrapContentHeight(Alignment.Top, unbounded=true).size(side).graphicsLayer { scaleY= -1f })
-                            Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color.Transparent,Color.Black),endY=with(androidx.compose.ui.platform.LocalDensity.current) { (side*0.25f).toPx() })))
+                    modifier=Modifier.fillMaxSize().testTag("shelf")) { i ->
+                    Box(Modifier.fillMaxSize().testTag("sleeve-"+i).clickable(onClickLabel=albums[i]) {
+                        if(i==pager.currentPage) { select(i);mode=2 }
+                        else scope.launch { pager.animateScrollToPage(i) }
+                    })
+                }
+                Canvas(Modifier.fillMaxSize()) {
+                    val pos=pager.currentPage+pager.currentPageOffsetFraction
+                    val edge=side.toPx()
+                    val mid=size.width/2
+                    val y=size.height*0.415f
+                    val canvas=drawContext.canvas.nativeCanvas
+                    val paint=Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
+                    val source=floatArrayOf(0f,0f,512f,0f,512f,512f,0f,512f)
+                    // Project the far sleeves first. Outer edges are closer to the viewer.
+                    for(i in covers.indices.sortedByDescending { abs(it-pos) }) {
+                        val offset=i-pos
+                        val t=abs(offset).coerceAtMost(1f)
+                        val x=mid+sign(offset)*edge*(0.65f*t+0.215f*max(0f,abs(offset)-1f))
+                        val half=edge*(0.5f-0.29f*t)
+                        val left=edge*(0.5f-0.12f*t-0.09f*sign(offset)*t)
+                        val right=edge*(0.5f-0.12f*t+0.09f*sign(offset)*t)
+                        fun project(mirror:Boolean) {
+                            val yl=y+left
+                            val yr=y+right
+                            val dest=if(mirror) floatArrayOf(x-half,yl+2*left,x+half,yr+2*right,x+half,yr,x-half,yl)
+                                else floatArrayOf(x-half,y-left,x+half,y-right,x+half,yr,x-half,yl)
+                            val matrix=android.graphics.Matrix()
+                            matrix.setPolyToPoly(source,0,dest,0,4)
+                            paint.alpha=if(mirror) 105 else 255
+                            canvas.drawBitmap(covers[i].asAndroidBitmap(),matrix,paint)
                         }
+                        project(true)
+                        project(false)
                     }
+                    drawRect(Brush.verticalGradient(listOf(Color.Transparent,Color.Black.copy(alpha=0.95f)),
+                        startY=y+edge*0.44f,endY=size.height))
                 }
                 Column(Modifier.align(Alignment.BottomCenter).padding(bottom=16.dp),horizontalAlignment=Alignment.CenterHorizontally) {
                     Text(albums[pager.currentPage],color=Color.White,fontSize=26.sp,fontWeight=FontWeight.Bold,modifier=Modifier.testTag("shelf-title"))
