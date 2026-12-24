@@ -11,10 +11,10 @@ Native legacy iPod accessory integration for Android head units. The physical iP
 Install JDK 17, Android SDK 35 and Gradle 8.10.2. From the repository root:
 
 ```sh
-gradle :app:testDebugUnitTest :app:lintDebug :app:assembleDebug
+bash scripts/verify.sh
 ```
 
-CI runs the same commands and uploads the debug APK and test/lint reports. Install the APK on a parked head unit using Android's standard installer or `adb install -r app/build/outputs/apk/debug/app-debug.apk`. No root is needed for enumeration. Android 8.0+ is the initial baseline; Android 14 / 1024×600 is the first target, not a dependency.
+CI runs the same verification script and uploads the debug APK, SHA-256 checksum and test/lint reports. See [CI runners and fallback](docs/ci-runners.md). Install the APK on a parked head unit using Android's standard installer or `adb install -r app/build/outputs/apk/debug/app-debug.apk`. No root is needed for enumeration. Android 8.0+ is the initial baseline; Android 14 / 1024×600 is the first target, not a dependency.
 
 ## First hardware test
 

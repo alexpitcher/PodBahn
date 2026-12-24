@@ -4,6 +4,11 @@ on:
     branches: [main]
   pull_request:
   workflow_dispatch:
+    inputs:
+      dedicated_runner:
+        description: Use registered PodBahn-only Linux runner (main only; leave off otherwise)
+        type: boolean
+        default: false
 permissions:
   contents: read
 concurrency:
@@ -11,18 +16,22 @@ concurrency:
   cancel-in-progress: true
 jobs:
   runner-smoke:
-    name: Hosted runner starts
-    runs-on: ubuntu-latest
+    name: Selected runner starts
+    runs-on: ${{ fromJSON(github.event_name == 'workflow_dispatch' && inputs.dedicated_runner && github.ref == 'refs/heads/main' && '["self-hosted","linux","podbahn-android"]' || '"ubuntu-latest"') }}
     timeout-minutes: 3
     steps:
+      - name: Reject dedicated runner on non-main
+        if: github.event_name == 'workflow_dispatch' && inputs.dedicated_runner && github.ref != 'refs/heads/main'
+        run: exit 1
       - name: Runner environment
         run: |
-          echo "Hosted runner executing steps"
+          echo "Runner executing steps"
           uname -a
           command -v java
           command -v sdkmanager || true
   build:
-    runs-on: ubuntu-latest
+    needs: runner-smoke
+    runs-on: ${{ fromJSON(github.event_name == 'workflow_dispatch' && inputs.dedicated_runner && github.ref == 'refs/heads/main' && '["self-hosted","linux","podbahn-android"]' || '"ubuntu-latest"') }}
     timeout-minutes: 20
     steps:
       - uses: actions/checkout@v4
@@ -35,15 +44,18 @@ jobs:
       - uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.10.2'
+          cache-disabled: ${{ inputs.dedicated_runner == true }}
       - name: Install SDK platform
         run: sdkmanager 'platforms;android-35' 'build-tools;35.0.0'
       - name: Test, lint and assemble
-        run: gradle --no-daemon --stacktrace :app:testDebugUnitTest :app:lintDebug :app:assembleDebug
+        run: bash scripts/verify.sh
       - name: APK
         uses: actions/upload-artifact@v4
         with:
           name: PodBahn-debug
-          path: app/build/outputs/apk/debug/app-debug.apk
+          path: |
+            app/build/outputs/apk/debug/app-debug.apk
+            app/build/outputs/apk/debug/app-debug.apk.sha256
           if-no-files-found: error
           retention-days: 7
       - name: Test and lint reports
