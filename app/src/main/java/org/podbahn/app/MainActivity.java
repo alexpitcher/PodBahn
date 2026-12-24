@@ -85,7 +85,7 @@ public final class MainActivity extends Activity {
         mark.setSpan(new android.text.style.ForegroundColorSpan(AMBER),3,7,0);
         wordmark.setText(mark); title.addView(wordmark); title.addView(text("Classic hardware. Modern roads.",12,MUTED,false));
         header.addView(title,new LinearLayout.LayoutParams(0,-2,1));
-        header.addView(text("USB DIAGNOSTICS",12,AMBER,true));
+        header.addView(button("Player preview",v -> startActivity(new Intent(this,DemoActivity.class))),new LinearLayout.LayoutParams(-2,dp(48)));
         root.addView(header); space(root,12);
         status = text("",17,WHITE,true); root.addView(status); space(root,10);
         LinearLayout content = new LinearLayout(this);
@@ -106,7 +106,7 @@ public final class MainActivity extends Activity {
         content.addView(left,a);
         content.addView(right,landscape ? new LinearLayout.LayoutParams(0,-1,3) : new LinearLayout.LayoutParams(-1,0,1));
         root.addView(content,new LinearLayout.LayoutParams(-1,0,1)); space(root,7);
-        root.addView(text("Diagnostic prototype · iAP and audio are not implemented",12,MUTED,false));
+        root.addView(text("USB diagnostics · live playback not enabled",12,MUTED,false));
         setContentView(root);
     }
     private void refresh() {

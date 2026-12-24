@@ -1,0 +1,47 @@
+package org.podbahn.app;
+
+/** Transport-neutral player. Only the simulator is currently wired into the UI.
+ * Exchange implementations must enforce a bounded timeout and serialize requests.
+ */
+public final class PlayerSession {
+    public interface Transport { byte[] exchange(byte[] frame) throws java.io.IOException; }
+    public static final class Snapshot {
+        public final long index, durationMs, elapsedMs;
+        public final String title, artist, album;
+        public final boolean playing;
+        Snapshot(long index,long durationMs,long elapsedMs,String title,String artist,String album,boolean playing){
+            this.index=index; this.durationMs=durationMs; this.elapsedMs=elapsedMs;
+            this.title=title; this.artist=artist; this.album=album; this.playing=playing;
+        }
+    }
+    private final Transport transport;
+    public PlayerSession(Transport transport){this.transport=transport;}
+    private byte[] read(int cmd,int minimum,byte[] request)throws java.io.IOException{
+        return Iap.response(transport.exchange(request),cmd,minimum);
+    }
+    private String metadata(int cmd,long index)throws java.io.IOException{
+        return Iap.string(read(cmd,1,Iap.indexed(cmd,index)),3);
+    }
+    public synchronized Snapshot refresh()throws java.io.IOException{
+        // Avoid presenting title/artist from a track that changed mid-query.
+        for(int attempt=0;attempt<2;attempt++){
+            long i=Iap.number(read(Iap.POSITION,4,Iap.command(Iap.POSITION)),3);
+            String t=metadata(Iap.TITLE,i),a=metadata(Iap.ARTIST,i),b=metadata(Iap.ALBUM,i);
+            byte[] status=read(Iap.STATUS,9,Iap.command(Iap.STATUS));
+            long end=Iap.number(read(Iap.POSITION,4,Iap.command(Iap.POSITION)),3);
+            if(i!=end) continue;
+            long duration=Iap.number(status,3),elapsed=Iap.number(status,7);
+            int state=Iap.u(status[11]);
+            if(state>2) throw new java.io.IOException("unknown playback state");
+            return new Snapshot(i,duration,Math.min(duration,elapsed),t,a,b,state==1);
+        }
+        throw new java.io.IOException("track changed during refresh");
+    }
+    public synchronized void control(int control)throws java.io.IOException{
+        if(control!=Iap.TOGGLE && control!=Iap.NEXT && control!=Iap.PREVIOUS) throw new IllegalArgumentException("unsupported control");
+        Iap.acknowledge(transport.exchange(Iap.command(Iap.CONTROL,control)),Iap.CONTROL);
+    }
+    public synchronized void jump(long index)throws java.io.IOException{
+        Iap.acknowledge(transport.exchange(Iap.indexed(Iap.JUMP,index)),Iap.JUMP);
+    }
+}

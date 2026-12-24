@@ -4,7 +4,7 @@
 
 Native legacy iPod accessory integration for Android head units. The physical iPod owns playback and its library; PodBahn is the accessory, not a USB-drive music player.
 
-**Current status: diagnostic prototype (0.1.0).** Enumerates USB configurations, interfaces and endpoints, requests permission to read descriptors and exports a redacted diagnostic report. It does not yet negotiate iAP, authenticate, stream audio, or operate an iPod. No hardware compatibility is claimed.
+**Current status: diagnostic + offline player preview.** Enumerates USB descriptors and exports a redacted report. A transport-neutral iAP1 command codec and session drive a synthetic demo device (no audio). Real USB HID transport, authentication, audio routing and device compatibility still require validation.
 
 ## Build
 
@@ -14,7 +14,11 @@ Install JDK 17, Android SDK 35 and Gradle 8.10.2. From the repository root:
 bash scripts/verify.sh
 ```
 
-CI runs the same verification script and uploads the debug APK, SHA-256 checksum and test/lint reports. See [CI runners and fallback](docs/ci-runners.md). Install the APK on a parked head unit using Android's standard installer or `adb install -r app/build/outputs/apk/debug/app-debug.apk`. No root is needed for enumeration. Android 8.0+ is the initial baseline; Android 14 / 1024×600 is the first target, not a dependency.
+CI runs the same verification script and uploads the debug APK, SHA-256 checksum and test/lint reports. CI uses public GitHub-hosted runners. Install the APK on a parked head unit using Android's standard installer or `adb install -r app/build/outputs/apk/debug/app-debug.apk`. No root is needed for enumeration. Android 8.0+ is the initial baseline; Android 14 / 1024×600 is the first target, not a dependency.
+
+## Preview in Android Studio
+
+Open the repository root as a Gradle project (JDK 17, Gradle 8.10.2, SDK 35). Run the app on an emulator or Android device, then tap **Player preview**. The demo uses synthetic metadata and protocol replies; play/pause, previous/next and track selection actually exercise the iAP command layer without a physical iPod. No music is played. A landscape 1024×600 emulator is the design target.
 
 ## First hardware test
 
@@ -31,6 +35,6 @@ CI runs the same verification script and uploads the debug APK, SHA-256 checksum
 - [Brand assets](brand/)
 - [Public release checklist](docs/release.md)
 
-Do not copy pyPodControl code until upstream redistribution terms are established. No shipped certificates, keys, copyrighted audio, Apple firmware or proprietary resources. Android's public USB and audio APIs are preferred; no filesystem playback fallback. The original iPod firmware and storage remain untouched by the diagnostic APK.
+See [third-party notices](THIRD_PARTY_NOTICES.md) for the licensed arduinaap port. Do not copy pyPodControl code until upstream redistribution terms are established. No shipped certificates, keys, copyrighted audio, Apple firmware or proprietary resources. Android's public USB and audio APIs are preferred; no filesystem playback fallback. The original iPod firmware and storage remain untouched by the diagnostic APK.
 
 No affiliation with Apple, BMW or Eonon.
