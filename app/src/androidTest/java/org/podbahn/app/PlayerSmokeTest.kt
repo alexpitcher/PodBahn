@@ -62,6 +62,23 @@ class PlayerSmokeTest {
                 await("track-title", "Northbound")
                 await("playback-state", "PAUSED")
                 screenshot("player-paused")
+                if (mode == "landscape") {
+                    tap("lab")
+                    await("shelf-title", "Road Sessions")
+                    screenshot("sleeves")
+                    tap("sleeve-3")
+                    screenshot("index")
+                    tap("song-0")
+                    await("lab-play", "Pause")
+                    screenshot("deck")
+                    tap("lab-play")
+                    await("lab-play", "Play")
+                    tap("lab-0")
+                    compose.onNodeWithTag("shelf").performTouchInput { swipeLeft() }
+                    compose.waitForIdle()
+                    compose.onNodeWithTag("shelf-title").assert(!hasText("Road Sessions"))
+                    tap("lab-exit")
+                }
                 tap("toggle")
                 await("playback-state", "PLAYING (SIMULATED)")
                 await("toggle", "Pause")

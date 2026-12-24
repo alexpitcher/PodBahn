@@ -22,8 +22,10 @@ collect_screenshots() {
 
 for mode in landscape portrait; do
   if [[ "$mode" == landscape ]]; then
-    adb shell wm size 1024x600
+    adb shell wm size 600x1024
+    adb shell settings put system user_rotation 1
   else
+    adb shell settings put system user_rotation 0
     adb shell wm size 600x1024
   fi
   adb shell am force-stop org.podbahn.app
@@ -34,6 +36,12 @@ for mode in landscape portrait; do
     org.podbahn.app.test/androidx.test.runner.AndroidJUnitRunner \
     | tee "emulator-evidence/$mode-test.txt"
   collect_screenshots "$mode"
+  if [[ "$mode" == landscape ]]; then
+    for name in sleeves deck index; do
+      adb exec-out run-as org.podbahn.app /system/bin/cat "files/ui-landscape-$name.png" > "emulator-evidence/$name.png"
+      test -s "emulator-evidence/$name.png"
+    done
+  fi
   # am instrument can exit zero on test failure. Require the runner's actual success summary.
   grep -Eq '^OK \(1 test\)' "emulator-evidence/$mode-test.txt"
   for name in diagnostics player-paused player-playing next-track library-tracks library-albums library-album-tracks selected-track returned; do

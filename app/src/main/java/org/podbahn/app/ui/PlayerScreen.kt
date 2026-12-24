@@ -65,7 +65,8 @@ fun PlayerScreen(
     onSelect: (Int) -> Unit,
     onDiagnostics: () -> Unit,
     modifier: Modifier = Modifier,
-    initialLibrary: Boolean = false
+    initialLibrary: Boolean = false,
+    openLab: (() -> Unit)? = null
 ) {
     var browsing by rememberSaveable { mutableStateOf(initialLibrary) }
     var mode by rememberSaveable { mutableStateOf(BrowseMode.TRACKS.name) }
@@ -84,6 +85,7 @@ fun PlayerScreen(
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
                     horizontalArrangement = Arrangement.spacedBy(12.dp)) {
                     Brand(Modifier.weight(1f))
+                    if (openLab != null) TextButton(onClick = openLab, modifier = Modifier.testTag("lab")) { Text("Design lab") }
                     NavTab("Now playing", !browsing, { browsing = false }, "nav-now")
                     NavTab("Library", browsing, { browsing = true }, "nav-library")
                     DiagnosticsButton(onDiagnostics)
@@ -91,6 +93,7 @@ fun PlayerScreen(
             } else {
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                     Brand(Modifier.weight(1f))
+                    if (openLab != null) TextButton(onClick = openLab, modifier = Modifier.testTag("lab")) { Text("Design lab") }
                     DiagnosticsButton(onDiagnostics)
                 }
                 Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(8.dp)) {

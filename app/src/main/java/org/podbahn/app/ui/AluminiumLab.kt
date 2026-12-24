@@ -1,0 +1,197 @@
+package org.podbahn.app.ui
+
+import android.graphics.Bitmap
+import android.graphics.LinearGradient
+import android.graphics.Paint
+import android.graphics.Shader
+import android.graphics.Typeface
+import androidx.activity.compose.BackHandler
+import androidx.compose.foundation.*
+import androidx.compose.foundation.layout.*
+import androidx.compose.foundation.pager.*
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.Text
+import androidx.compose.runtime.*
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.*
+import androidx.compose.ui.graphics.*
+import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.*
+import androidx.compose.ui.zIndex
+import kotlinx.coroutines.launch
+import kotlin.math.*
+
+private val albums = listOf("Relay", "Glasshouse", "Night Service", "Road Sessions", "Low Sun", "Meridian", "Telemetry")
+private val artists = listOf("Radio Coast","Arden","Night Transit","Signal Archive","Mae Field","August Blue","Line Eight")
+private val songs = listOf("Static","Botanica","Midnight Junction","Northbound","Late Summer","Pacific","Return Path")
+private val silver = Brush.verticalGradient(listOf(Color(0xfffafafa),Color(0xffc9cbce),Color(0xffb0b2b5),Color(0xffdedfe1)))
+private val glass = Brush.verticalGradient(listOf(Color(0xff53565b),Color(0xff292b30),Color(0xff141518),Color(0xff25272b)))
+private val blue = Brush.verticalGradient(listOf(Color(0xff79b9ff),Color(0xff206fd1),Color(0xff114996)))
+private val dark = Color(0xff101114)
+
+// Original miniature sleeve prints. All drawing happens once per album.
+private fun sleeve(i:Int): ImageBitmap {
+    val bitmap=Bitmap.createBitmap(512,512,Bitmap.Config.ARGB_8888)
+    val c=android.graphics.Canvas(bitmap)
+    val p=Paint(Paint.ANTI_ALIAS_FLAG)
+    val sky=listOf(0xffc04536,0xff195d52,0xff190e43,0xff11344d,0xfff4a452,0xffbdd6d7,0xff332540)[i].toInt()
+    val horizon=listOf(0xfff3c699,0xffd8eab4,0xffec3971,0xffeca175,0xffca4231,0xff2a6796,0xffd897a7)[i].toInt()
+    p.shader=LinearGradient(0f,0f,0f,395f,sky,horizon,Shader.TileMode.CLAMP)
+    c.drawPaint(p)
+    p.shader=null
+    p.color=0xffffe6ad.toInt()
+    c.drawCircle(320f,243f,if(i==4) 150f else 65f,p)
+    val rng=kotlin.random.Random(i+79)
+    for(layer in 0..4) {
+        p.color=android.graphics.Color.rgb(20+8*(4-layer),30+10*(4-layer),42+12*(4-layer))
+        val path=android.graphics.Path()
+        path.moveTo(0f,512f)
+        for(x in 0..530 step 11) {
+            val y=276+layer*33+sin(x/68.0+layer+i)*32+rng.nextInt(15)
+            if(i==2 || i==6) {
+                val top=y.toFloat()-rng.nextInt(115)
+                path.lineTo(x.toFloat(),top); path.lineTo(x+11f,top)
+            } else path.lineTo(x.toFloat(),y.toFloat())
+        }
+        path.lineTo(530f,512f); path.close(); c.drawPath(path,p)
+    }
+    if(i==3) {
+        val road=android.graphics.Path()
+        road.moveTo(253f,331f);road.lineTo(259f,331f);road.lineTo(446f,512f);road.lineTo(66f,512f);road.close()
+        p.color=0xff0b131c.toInt();c.drawPath(road,p)
+        p.color=0xffffcc89.toInt()
+        for(y in listOf(350,365,390,435,505)) c.drawRect(254f,y.toFloat(),258f,y+(y-330)*0.22f,p)
+    }
+    if(i==1 || i==5 || i==0) {
+        p.color=0x99fff1cd.toInt();p.style=Paint.Style.STROKE;p.strokeWidth=3f
+        for(j in 1..10) c.drawCircle(187f,289f,j*20f,p)
+        p.style=Paint.Style.FILL
+    }
+    p.color=0xfffcf5e4.toInt()
+    p.typeface=Typeface.create("sans-serif-condensed",Typeface.BOLD)
+    p.textSize=if(albums[i].length>10) 54f else 66f
+    c.drawText(albums[i].uppercase(java.util.Locale.ROOT),22f,80f,p)
+    p.textSize=19f;p.letterSpacing=0.23f
+    c.drawText(artists[i].uppercase(java.util.Locale.ROOT),26f,116f,p)
+    return bitmap.asImageBitmap()
+}
+
+@Composable
+private fun Key(label:String,tag:String,active:Boolean=false,mod:Modifier=Modifier,action:()->Unit) {
+    Box(mod.height(56.dp).clip(RoundedCornerShape(8.dp)).background(if(active) blue else glass)
+        .border(1.dp,Color(0x88000000),RoundedCornerShape(8.dp)).testTag(tag).clickable(onClick=action)
+        .padding(horizontal=16.dp),contentAlignment=Alignment.Center) {
+        Text(label,color=Color.White,fontSize=17.sp,fontWeight=FontWeight.Bold,maxLines=1)
+    }
+}
+
+@Composable
+fun AluminiumLab(exit:()->Unit) {
+    val covers=remember { albums.indices.map(::sleeve) }
+    val pager=rememberPagerState(initialPage=3,pageCount={albums.size})
+    val scope=rememberCoroutineScope()
+    var mode by rememberSaveable { mutableIntStateOf(0) }
+    var selected by rememberSaveable { mutableIntStateOf(3) }
+    var track by rememberSaveable { mutableIntStateOf(0) }
+    var playing by rememberSaveable { mutableStateOf(false) }
+    var seconds by rememberSaveable { mutableIntStateOf(42) }
+    LaunchedEffect(playing) {
+        while(playing) { kotlinx.coroutines.delay(1000); seconds++; if(seconds>=216) playing=false }
+    }
+    fun select(i:Int) { if(selected!=i) { selected=i;track=0;seconds=0;playing=false } }
+    fun play(i:Int) { track=i;seconds=0;playing=true;mode=1 }
+    BackHandler { if(mode==0) exit() else mode=0 }
+    Column(Modifier.fillMaxSize().background(Color.Black).safeDrawingPadding()) {
+        Row(Modifier.fillMaxWidth().background(silver).padding(10.dp),verticalAlignment=Alignment.CenterVertically,
+            horizontalArrangement=Arrangement.spacedBy(8.dp)) {
+            Key("‹  Demo","lab-exit",action=exit)
+            Spacer(Modifier.weight(1f))
+            listOf("Sleeves","Deck","Index").forEachIndexed { i,name ->
+                Key(name,"lab-"+i,mode==i) {
+                    if(i==0) scope.launch { pager.scrollToPage(selected) }
+                    mode=i
+                }
+            }
+            Spacer(Modifier.weight(1f))
+            Text("SILENT DEMO",color=dark,fontWeight=FontWeight.Bold,fontSize=12.sp)
+        }
+        BoxWithConstraints(Modifier.fillMaxWidth().weight(1f).background(Brush.verticalGradient(listOf(Color(0xff1c2027),Color.Black)))) {
+            val w=maxWidth
+            val h=maxHeight
+            if(mode==0) {
+                val side=minOf(h*0.70f,w*0.39f)
+                HorizontalPager(state=pager,pageSize=PageSize.Fixed(side),contentPadding=PaddingValues(horizontal=(w-side)/2),
+                    pageSpacing= -side*0.32f,beyondViewportPageCount=3,modifier=Modifier.fillMaxSize().testTag("shelf"),
+                    verticalAlignment=Alignment.Top) { i ->
+                    val offset=i-pager.currentPage-pager.currentPageOffsetFraction
+                    val d=abs(offset).coerceAtMost(1f)
+                    Column(Modifier.padding(top=14.dp).zIndex(10f-abs(offset)).graphicsLayer {
+                        cameraDistance=14*density*50
+                        rotationY= -offset.coerceIn(-1f,1f)*54
+                        scaleX=1f-d*0.18f;scaleY=scaleX
+                        translationX=offset.coerceIn(-1f,1f)*side.toPx()*0.13f
+                    }) {
+                        Image(covers[i],albums[i],Modifier.size(side).border(1.dp,Color(0x55ffffff)).testTag("sleeve-"+i).clickable {
+                            if(i==pager.currentPage) { select(i);mode=2 }
+                            else scope.launch { pager.animateScrollToPage(i) }
+                        })
+                        Box(Modifier.size(side).alpha(0.34f)) {
+                            Image(covers[i],null,Modifier.fillMaxSize().graphicsLayer { scaleY= -1f })
+                            Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color.Transparent,Color.Black),endY=105f)))
+                        }
+                    }
+                }
+                Column(Modifier.align(Alignment.BottomCenter).padding(bottom=16.dp),horizontalAlignment=Alignment.CenterHorizontally) {
+                    Text(albums[pager.currentPage],color=Color.White,fontSize=26.sp,fontWeight=FontWeight.Bold,modifier=Modifier.testTag("shelf-title"))
+                    Text(artists[pager.currentPage],color=Color(0xffc0cad6),fontSize=18.sp)
+                }
+            } else if(mode==1) {
+                Row(Modifier.fillMaxSize().padding(24.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(30.dp)) {
+                    Image(covers[selected],albums[selected],Modifier.size(minOf(w*0.40f,h-52.dp)).shadow(12.dp).clickable { mode=2 })
+                    Column(Modifier.weight(1f).verticalScroll(rememberScrollState()),verticalArrangement=Arrangement.spacedBy(12.dp)) {
+                        Text(artists[selected],fontSize=21.sp,color=Color(0xff9acaff))
+                        Text(if(track==0) songs[selected] else "After Hours",fontSize=34.sp,color=Color.White,fontWeight=FontWeight.Bold)
+                        Text(albums[selected],fontSize=18.sp,color=Color.LightGray)
+                        Box(Modifier.fillMaxWidth().height(12.dp).clip(RoundedCornerShape(6.dp)).background(Color.Black).border(1.dp,Color.DarkGray,RoundedCornerShape(6.dp))) {
+                            Box(Modifier.fillMaxWidth(seconds/216f).fillMaxHeight().background(blue))
+                        }
+                        Text("%d:%02d     /     3:36".format(seconds/60,seconds%60),color=Color.LightGray)
+                        Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(silver).padding(10.dp),horizontalArrangement=Arrangement.spacedBy(8.dp)) {
+                            Key("Prev","lab-prev",false,Modifier.weight(1f)) { play(1-track) }
+                            Key(if(playing) "Pause" else "Play","lab-play",true,Modifier.weight(1f)) { if(seconds>=216) seconds=0;playing=!playing }
+                            Key("Next","lab-next",false,Modifier.weight(1f)) { play(1-track) }
+                        }
+                    }
+                }
+            } else {
+                Row(Modifier.fillMaxSize()) {
+                    Column(Modifier.weight(1.1f).fillMaxHeight().background(Color(0xffedf0f3)).verticalScroll(rememberScrollState())) {
+                        albums.forEachIndexed { i,name ->
+                            Row(Modifier.fillMaxWidth().height(78.dp).background(if(i==selected) blue else Brush.verticalGradient(listOf(Color.White,Color(0xffe2e6eb))))
+                                .testTag("index-"+i).clickable { select(i) }.padding(8.dp),verticalAlignment=Alignment.CenterVertically,
+                                horizontalArrangement=Arrangement.spacedBy(14.dp)) {
+                                Image(covers[i],null,Modifier.size(60.dp))
+                                Column(Modifier.weight(1f)) {
+                                    Text(name,color=if(i==selected) Color.White else dark,fontSize=20.sp,fontWeight=FontWeight.Bold)
+                                    Text(artists[i],color=if(i==selected) Color.White else Color.DarkGray,fontSize=15.sp)
+                                }
+                                Text("›",fontSize=30.sp,color=if(i==selected) Color.White else dark)
+                            }
+                        }
+                    }
+                    Column(Modifier.weight(1f).fillMaxHeight().verticalScroll(rememberScrollState()).padding(14.dp),
+                        horizontalAlignment=Alignment.CenterHorizontally,verticalArrangement=Arrangement.spacedBy(10.dp)) {
+                        Image(covers[selected],albums[selected],Modifier.size(minOf(236.dp,h*0.48f)))
+                        Text(albums[selected],fontSize=22.sp,color=Color.White,fontWeight=FontWeight.Bold)
+                        listOf(songs[selected],"After Hours").forEachIndexed { i,title ->
+                            Key("0"+(i+1)+"     "+title,"song-"+i,false,Modifier.fillMaxWidth()) { play(i) }
+                        }
+                    }
+                }
+            }
+        }
+    }
+}

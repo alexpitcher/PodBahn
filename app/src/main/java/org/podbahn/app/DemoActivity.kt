@@ -41,8 +41,10 @@ class DemoActivity : ComponentActivity() {
         }
         setContent {
             PodBahnTheme {
-                PlayerScreen(state, { command(Iap.TOGGLE) }, { command(Iap.PREVIOUS) },
-                    { command(Iap.NEXT) }, { index -> perform { session.jump(index.toLong()) } }, { finish() })
+                var lab by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(false) }
+                if (lab) org.podbahn.app.ui.AluminiumLab { lab = false }
+                else PlayerScreen(state, { command(Iap.TOGGLE) }, { command(Iap.PREVIOUS) },
+                    { command(Iap.NEXT) }, { index -> perform { session.jump(index.toLong()) } }, { finish() }, openLab = { lab = true })
             }
         }
     }
