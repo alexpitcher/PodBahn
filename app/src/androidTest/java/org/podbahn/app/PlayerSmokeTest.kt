@@ -33,7 +33,6 @@ class PlayerSmokeTest {
     private fun tap(tag: String) {
         // Scroll the specific UI panel where needed and inject a genuine touch gesture.
         val node = compose.onNodeWithTag(tag)
-        if (tag.startsWith("track-")) node.performScrollTo()
         node.assertIsDisplayed().performTouchInput { click() }
     }
 
@@ -72,11 +71,30 @@ class PlayerSmokeTest {
             screenshot("next-track")
             tap("previous")
             await("track-position", "NOW PLAYING · 1 / 5")
+            tap("nav-library")
+            compose.onNodeWithTag("library-list").assertIsDisplayed()
+            screenshot("library-tracks")
+            tap("browse-albums")
+            compose.onNodeWithText("Road Sessions").assertIsDisplayed()
+            screenshot("library-albums")
+            tap("group-Road Sessions")
+            compose.onNodeWithTag("library-list").performScrollToIndex(2)
+            compose.onNodeWithTag("track-4").assertIsDisplayed()
+            screenshot("library-album-tracks")
+            tap("browse-back")
+            tap("browse-artists")
+            tap("group-Signal Archive")
+            compose.onNodeWithTag("library-list").performScrollToIndex(2)
             tap("track-4")
             await("track-position", "NOW PLAYING · 5 / 5")
             await("track-title", "Last Exit")
             screenshot("selected-track")
-            tap("toggle")
+            tap("nav-library")
+            // Resume the previous artist filter; mini player can pause without leaving it.
+            compose.onNodeWithTag("browse-back").assertIsDisplayed()
+            tap("mini-toggle")
+            await("mini-toggle", "Play")
+            tap("mini-now")
             await("playback-state", "PAUSED")
             tap("diagnostics")
             await("device-status", "Waiting for an iPod")

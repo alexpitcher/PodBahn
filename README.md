@@ -18,12 +18,12 @@ CI runs the same verification script and uploads the debug APK, SHA-256 checksum
 
 ## Preview in Android Studio
 
-Clone the repo in Android Studio using Get from VCS, then open the repository root as a Gradle project (JDK 17, checked-in wrapper, SDK 35). Run the app on an emulator or Android device, then tap **Player preview**. The demo uses synthetic metadata and protocol replies; play/pause, previous/next and track selection actually exercise the iAP command layer without a physical iPod. No music is played. A landscape 1024×600 emulator is the design target.
+Clone the repo in Android Studio using Get from VCS, then open the repository root as a Gradle project (JDK 17, checked-in wrapper, SDK 35). Run the app on an emulator or Android device, then tap **Player preview**. The demo uses synthetic metadata and protocol replies; play/pause, previous/next, indexed library reads, and track selection exercise the iAP command layer without a physical iPod. Tap **Library** to browse tracks, albums or artists; tap a track to return to Now playing. The mini player can pause/resume while browsing. Returning to Library retains the selected category. No music is played. A landscape 1024×600 emulator is the design target.
 
 ### Edit the Compose UI
 
 1. Pull the latest changes in Android Studio (Git → Pull), then choose Sync Project with Gradle Files if prompted.
-2. Open `app/src/main/java/org/podbahn/app/ui/PlayerScreen.kt`. Switch to **Split** or **Design** in the editor to see the Eonon and portrait Compose previews. **Interactive** mode lets you try preview-only controls without an emulator.
+2. Open `app/src/main/java/org/podbahn/app/ui/PlayerScreen.kt`. Switch to **Split** or **Design** in the editor to see the Eonon player, portrait, and Eonon library Compose previews. **Interactive** mode lets you try preview-only controls without an emulator.
 3. Open `ui/DiagnosticsScreen.kt` to edit the USB connection screen and `ui/PodBahnTheme.kt` for the colour palette. The Java protocol files are independent of these composables.
 4. Use the green Run button to install the actual application on the Eonon emulator. The in-app demo still exercises the iAP codec, HID framing and session, unlike the design-time interactive preview.
 

@@ -4,6 +4,7 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.runtime.Composable
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.lerp
 
 // Start here to change PodBahn's colours across the entire app.
 val Asphalt = Color(0xFF141516)
@@ -12,7 +13,7 @@ val Raised = Color(0xFF2C2F31)
 val Amber = Color(0xFF67A9F5)
 val Ink = Color(0xFFF4F2EE)
 val Muted = Color(0xFFB7BCBF)
-val Selected = Color(0xFF3C3026)
+val Selected = lerp(Panel, Amber, 0.20f) // follows your accent colour
 
 @Composable
 fun PodBahnTheme(content: @Composable () -> Unit) {

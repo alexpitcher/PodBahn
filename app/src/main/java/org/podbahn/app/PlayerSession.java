@@ -14,6 +14,14 @@ public final class PlayerSession {
             this.title=title; this.artist=artist; this.album=album; this.playing=playing;
         }
     }
+    /** Indexed metadata used by the offline library. Count semantics on hardware remain unverified. */
+    public static final class Track {
+        public final long index;
+        public final String title, artist, album;
+        Track(long index,String title,String artist,String album) {
+            this.index=index;this.title=title;this.artist=artist;this.album=album;
+        }
+    }
     private final Transport transport;
     public PlayerSession(Transport transport){this.transport=transport;}
     private byte[] read(int cmd,int minimum,byte[] request)throws java.io.IOException{
@@ -21,6 +29,15 @@ public final class PlayerSession {
     }
     private String metadata(int cmd,long index)throws java.io.IOException{
         return Iap.string(read(cmd,1,Iap.indexed(cmd,index)),3);
+    }
+    /** Bounded demo library read. Never call repeatedly from the playback polling loop. */
+    public synchronized java.util.List<Track> demoLibrary(int maximum)throws java.io.IOException {
+        if(maximum<1 || maximum>1000) throw new IllegalArgumentException("library limit");
+        long count=Iap.number(read(Iap.COUNT,4,Iap.command(Iap.COUNT)),3);
+        if(count>maximum) throw new java.io.IOException("library exceeds demo limit");
+        java.util.List<Track> tracks=new java.util.ArrayList<>();
+        for(long i=0;i<count;i++) tracks.add(new Track(i,metadata(Iap.TITLE,i),metadata(Iap.ARTIST,i),metadata(Iap.ALBUM,i)));
+        return java.util.Collections.unmodifiableList(tracks);
     }
     public synchronized Snapshot refresh()throws java.io.IOException{
         // Avoid presenting title/artist from a track that changed mid-query.

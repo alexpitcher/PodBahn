@@ -9,6 +9,7 @@ import androidx.activity.compose.setContent
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import org.podbahn.app.ui.LibraryTrack
 import org.podbahn.app.ui.PlayerScreen
 import org.podbahn.app.ui.PlayerUiState
 import org.podbahn.app.ui.PodBahnTheme
@@ -30,7 +31,14 @@ class DemoActivity : ComponentActivity() {
         val device = DemoTransport(SystemClock::elapsedRealtime)
         val hid = HidFraming(HidFraming.Definition(1, 6), HidFraming.Definition(2, 10))
         session = PlayerSession { frame -> hid.decode(hid.encode(device.exchange(hid.decode(hid.encode(frame))))) }
-        refresh()
+        try {
+            state = state.copy(library = session.demoLibrary(100).map {
+                LibraryTrack(it.index.toInt(), it.title, it.artist, it.album)
+            })
+            refresh()
+        } catch (_: Exception) {
+            state = state.copy(error = "Demo library unavailable")
+        }
         setContent {
             PodBahnTheme {
                 PlayerScreen(state, { command(Iap.TOGGLE) }, { command(Iap.PREVIOUS) },
@@ -49,8 +57,9 @@ class DemoActivity : ComponentActivity() {
     private fun refresh() {
         try {
             val snapshot = session.refresh()
-            state = PlayerUiState(snapshot.title, snapshot.artist, snapshot.album, snapshot.index.toInt(),
-                snapshot.durationMs, snapshot.elapsedMs, snapshot.playing)
+            state = state.copy(title = snapshot.title, artist = snapshot.artist, album = snapshot.album,
+                index = snapshot.index.toInt(), durationMs = snapshot.durationMs, elapsedMs = snapshot.elapsedMs,
+                playing = snapshot.playing, error = null)
         } catch (_: Exception) {
             state = state.copy(error = "Simulator error")
         }
