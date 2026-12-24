@@ -20,15 +20,19 @@ import androidx.compose.ui.graphics.*
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.*
-import androidx.compose.ui.zIndex
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
+import androidx.compose.ui.semantics.*
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.material3.ProvideTextStyle
+import androidx.compose.ui.text.TextStyle
 import kotlinx.coroutines.launch
 import kotlin.math.*
 
 private val albums = listOf("Relay", "Glasshouse", "Night Service", "Road Sessions", "Low Sun", "Meridian", "Telemetry")
 private val artists = listOf("Radio Coast","Arden","Night Transit","Signal Archive","Mae Field","August Blue","Line Eight")
 private val songs = listOf("Static","Botanica","Midnight Junction","Northbound","Late Summer","Pacific","Return Path")
-private val silver = Brush.verticalGradient(listOf(Color(0xfffafafa),Color(0xffc9cbce),Color(0xffb0b2b5),Color(0xffdedfe1)))
-private val glass = Brush.verticalGradient(listOf(Color(0xff53565b),Color(0xff292b30),Color(0xff141518),Color(0xff25272b)))
 private val blue = Brush.verticalGradient(listOf(Color(0xff79b9ff),Color(0xff206fd1),Color(0xff114996)))
 private val dark = Color(0xff101114)
 
@@ -80,21 +84,42 @@ private fun sleeve(i:Int): ImageBitmap {
 }
 
 @Composable
-private fun Key(label:String,tag:String,active:Boolean=false,mod:Modifier=Modifier,action:()->Unit) {
-    Box(mod.height(if(tag in listOf("lab-play","lab-prev","lab-next")) 76.dp else 56.dp).clip(RoundedCornerShape(8.dp)).background(if(active) blue else glass)
-        .border(1.dp,Color(0x88000000),RoundedCornerShape(8.dp)).testTag(tag).clickable(onClick=action)
-        .padding(horizontal=16.dp),contentAlignment=Alignment.Center) {
-        if (tag in listOf("lab-play","lab-prev","lab-next")) {
-            Column(horizontalAlignment=Alignment.CenterHorizontally) {
-                MediaGlyph(if(label=="Prev") "previous" else label.lowercase(java.util.Locale.ROOT),Color.White,Modifier.size(30.dp))
-                Text(label,color=Color.White,fontSize=12.sp)
-            }
-        } else Text(label,color=Color.White,fontSize=17.sp,fontWeight=FontWeight.Bold,maxLines=1)
+private fun Tab(label:String,tag:String,active:Boolean=false,action:()->Unit) {
+    Box(Modifier.height(58.dp).widthIn(min=76.dp).testTag(tag)
+        .semantics { selected=active }.clickable(role=Role.Tab,onClick=action)
+        .padding(horizontal=14.dp),contentAlignment=Alignment.Center) {
+        Text(label,color=if(active) Color.White else Color(0xffa3aab3),fontSize=17.sp,
+            fontWeight=if(active) FontWeight.Medium else FontWeight.Normal)
+        if(active) Box(Modifier.align(Alignment.BottomCenter).width(32.dp).height(2.dp).background(Amber))
+    }
+}
+
+@Composable
+private fun Transport(label:String,tag:String,primary:Boolean=false,action:()->Unit) {
+    val source=remember { MutableInteractionSource() }
+    val down by source.collectIsPressedAsState()
+    val rim=Brush.verticalGradient(listOf(Color.Black,Color(0xff626871)))
+    val face=Brush.verticalGradient(if(down) listOf(Color(0xff62656a),Color(0xffb7bbc0))
+        else listOf(Color(0xfffafbfd),Color(0xffcaced3),Color(0xffa2a7ae),Color(0xffd7dade)))
+    Box(Modifier.size(if(primary) 100.dp else 80.dp).testTag(tag)
+        .semantics { contentDescription=label }.clip(CircleShape)
+        .clickable(interactionSource=source,indication=null,role=Role.Button,onClick=action)
+        .background(rim).padding(3.dp).background(Color.Black,CircleShape)
+        .padding(if(down) 5.dp else 3.dp).background(face,CircleShape)
+        .border(1.dp,Color.White.copy(alpha=0.38f),CircleShape),contentAlignment=Alignment.Center) {
+        MediaGlyph(label.lowercase(java.util.Locale.ROOT),dark,Modifier.size(if(primary) 44.dp else 34.dp))
     }
 }
 
 @Composable
 fun AluminiumLab(exit:()->Unit) {
+    ProvideTextStyle(TextStyle(fontFamily=FontFamily.SansSerif,letterSpacing=(-0.25).sp)) {
+        AluminiumContent(exit)
+    }
+}
+
+@Composable
+private fun AluminiumContent(exit:()->Unit) {
     val covers=remember { albums.indices.map(::sleeve) }
     val pager=rememberPagerState(initialPage=3,pageCount={albums.size})
     val scope=rememberCoroutineScope()
@@ -110,18 +135,18 @@ fun AluminiumLab(exit:()->Unit) {
     fun play(i:Int) { track=i;seconds=0;playing=true;mode=1 }
     BackHandler { if(mode==0) exit() else mode=0 }
     Column(Modifier.fillMaxSize().background(Color.Black).safeDrawingPadding()) {
-        Row(Modifier.fillMaxWidth().background(if(mode==0) glass else silver).padding(10.dp),verticalAlignment=Alignment.CenterVertically,
+        Row(Modifier.fillMaxWidth().background(Color.Black).padding(horizontal=12.dp),verticalAlignment=Alignment.CenterVertically,
             horizontalArrangement=Arrangement.spacedBy(8.dp)) {
-            Key("‹  Demo","lab-exit",action=exit)
+            Tab("‹  Demo","lab-exit",action=exit)
             Spacer(Modifier.weight(1f))
             listOf("Sleeves","Deck","Index").forEachIndexed { i,name ->
-                Key(name,"lab-"+i,mode==i) {
+                Tab(name,"lab-"+i,mode==i) {
                     if(i==0) scope.launch { pager.scrollToPage(selected) }
                     mode=i
                 }
             }
             Spacer(Modifier.weight(1f))
-            Text("SILENT DEMO",color=if(mode==0) Color.LightGray else dark,fontWeight=FontWeight.Bold,fontSize=12.sp)
+            Text("No audio",color=Color(0xff949ba5),fontSize=14.sp,modifier=Modifier.width(84.dp))
         }
         BoxWithConstraints(Modifier.fillMaxWidth().weight(1f).background(Brush.verticalGradient(listOf(if(mode==0) Color.Black else Color(0xff1c2027),Color.Black)))) {
             val w=maxWidth
@@ -168,24 +193,27 @@ fun AluminiumLab(exit:()->Unit) {
                         startY=y+edge*0.44f,endY=size.height))
                 }
                 Column(Modifier.align(Alignment.BottomCenter).padding(bottom=16.dp),horizontalAlignment=Alignment.CenterHorizontally) {
-                    Text(albums[pager.currentPage],color=Color.White,fontSize=26.sp,fontWeight=FontWeight.Bold,modifier=Modifier.testTag("shelf-title"))
+                    Text(albums[pager.currentPage],color=Color.White,fontSize=27.sp,letterSpacing=(-0.6).sp,fontWeight=FontWeight.Medium,modifier=Modifier.testTag("shelf-title"))
                     Text(artists[pager.currentPage],color=Color(0xffc0cad6),fontSize=18.sp)
                 }
             } else if(mode==1) {
                 Row(Modifier.fillMaxSize().padding(24.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(30.dp)) {
                     Image(covers[selected],albums[selected],Modifier.size(minOf(w*0.40f,h-52.dp)).shadow(12.dp).clickable { mode=2 })
                     Column(Modifier.weight(1f).verticalScroll(rememberScrollState()),verticalArrangement=Arrangement.spacedBy(12.dp)) {
-                        Text(artists[selected],fontSize=21.sp,color=Color(0xff9acaff))
-                        Text(if(track==0) songs[selected] else "After Hours",fontSize=34.sp,color=Color.White,fontWeight=FontWeight.Bold)
+                        Text(artists[selected],fontSize=22.sp,color=Color(0xffb2cce6))
+                        Text(if(track==0) songs[selected] else "After Hours",fontSize=42.sp,letterSpacing=(-1.4).sp,color=Color.White,fontWeight=FontWeight.Light)
                         Text(albums[selected],fontSize=18.sp,color=Color.LightGray)
                         Box(Modifier.fillMaxWidth().height(12.dp).clip(RoundedCornerShape(6.dp)).background(Color.Black).border(1.dp,Color.DarkGray,RoundedCornerShape(6.dp))) {
                             Box(Modifier.fillMaxWidth(seconds/216f).fillMaxHeight().background(blue))
                         }
-                        Text("%d:%02d     /     3:36".format(seconds/60,seconds%60),color=Color.LightGray)
-                        Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(12.dp)).background(silver).padding(10.dp),horizontalArrangement=Arrangement.spacedBy(8.dp)) {
-                            Key("Prev","lab-prev",false,Modifier.weight(1f)) { play(1-track) }
-                            Key(if(playing) "Pause" else "Play","lab-play",true,Modifier.weight(1f)) { if(seconds>=216) seconds=0;playing=!playing }
-                            Key("Next","lab-next",false,Modifier.weight(1f)) { play(1-track) }
+                        Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceBetween) {
+                            Text("%d:%02d".format(seconds/60,seconds%60),color=Color.LightGray)
+                            Text("−%d:%02d".format((216-seconds)/60,(216-seconds)%60),color=Color.LightGray)
+                        }
+                        Row(Modifier.fillMaxWidth().padding(top=10.dp),horizontalArrangement=Arrangement.SpaceEvenly,verticalAlignment=Alignment.CenterVertically) {
+                            Transport("Previous","lab-prev") { play(1-track) }
+                            Transport(if(playing) "Pause" else "Play","lab-play",true) { if(seconds>=216) seconds=0;playing=!playing }
+                            Transport("Next","lab-next") { play(1-track) }
                         }
                     }
                 }
@@ -198,7 +226,7 @@ fun AluminiumLab(exit:()->Unit) {
                                 horizontalArrangement=Arrangement.spacedBy(14.dp)) {
                                 Image(covers[i],null,Modifier.size(60.dp))
                                 Column(Modifier.weight(1f)) {
-                                    Text(name,color=if(i==selected) Color.White else dark,fontSize=20.sp,fontWeight=FontWeight.Bold)
+                                    Text(name,color=if(i==selected) Color.White else dark,fontSize=20.sp,fontWeight=FontWeight.Medium)
                                     Text(artists[i],color=if(i==selected) Color.White else Color.DarkGray,fontSize=15.sp)
                                 }
                                 Text("›",fontSize=30.sp,color=if(i==selected) Color.White else dark)
@@ -208,9 +236,14 @@ fun AluminiumLab(exit:()->Unit) {
                     Column(Modifier.weight(1f).fillMaxHeight().verticalScroll(rememberScrollState()).padding(14.dp),
                         horizontalAlignment=Alignment.CenterHorizontally,verticalArrangement=Arrangement.spacedBy(10.dp)) {
                         Image(covers[selected],albums[selected],Modifier.size(minOf(236.dp,h*0.48f)))
-                        Text(albums[selected],fontSize=22.sp,color=Color.White,fontWeight=FontWeight.Bold)
+                        Text(albums[selected],fontSize=22.sp,color=Color.White,fontWeight=FontWeight.Medium)
                         listOf(songs[selected],"After Hours").forEachIndexed { i,title ->
-                            Key("0"+(i+1)+"     "+title,"song-"+i,false,Modifier.fillMaxWidth()) { play(i) }
+                            Row(Modifier.fillMaxWidth().height(64.dp).testTag("song-"+i).clickable { play(i) }
+                                .padding(horizontal=16.dp),verticalAlignment=Alignment.CenterVertically) {
+                                Text("0"+(i+1),color=Color.Gray,fontSize=15.sp,modifier=Modifier.width(44.dp))
+                                Text(title,color=Color.White,fontSize=19.sp,modifier=Modifier.weight(1f))
+                                MediaGlyph("play",Amber,Modifier.size(22.dp))
+                            }
                         }
                     }
                 }

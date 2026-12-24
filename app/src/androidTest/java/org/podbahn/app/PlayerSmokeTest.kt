@@ -69,10 +69,10 @@ class PlayerSmokeTest {
                     tap("sleeve-3")
                     screenshot("index")
                     tap("song-0")
-                    await("lab-play", "Pause")
+                    compose.onNodeWithTag("lab-play").assertContentDescriptionEquals("Pause").assertIsDisplayed()
                     screenshot("deck")
                     tap("lab-play")
-                    await("lab-play", "Play")
+                    compose.onNodeWithTag("lab-play").assertContentDescriptionEquals("Play").assertIsDisplayed()
                     tap("lab-0")
                     compose.onNodeWithTag("shelf").performTouchInput { swipeLeft() }
                     compose.waitForIdle()
