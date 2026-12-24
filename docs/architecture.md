@@ -4,13 +4,13 @@ PodBahn is an accessory/host, not an iPod emulator or local music scanner.
 
 | Layer | Implementation | Status |
 |---|---|---|
-| Android USB enumeration | public UsbManager/UsbDevice | read-only diagnostic |
+| Android USB enumeration | public UsbManager/UsbDevice | read-only diagnostic + active configuration/HID report layout queries |
 | iAP1 short frames and lingo 4 | BSD-licensed arduinaap port | JVM-tested |
 | USB HID report fragmentation | MIT-licensed oandrew/ipod port, descriptor-defined report sizes | offline tested; actual endpoint I/O pending |
 | Session | transport-neutral commands and validated playback snapshots | offline demo |
 | USB configuration, identification and authentication | real hardware negotiation | pending |
 | Digital audio | Android USB capture/output policy; native transport only if needed | pending |
-| UI | native adaptive views | diagnostic + offline player |
+| UI | Jetpack Compose adaptive views | diagnostic + offline player |
 | Firmware | stock first | no changes required or made |
 
 The preview intentionally sends short iAP frames through a simulated HID report link to the simulated device. Real USB uses 0x55 without the UART 0xff preamble. Long packets, identification and asynchronous notifications are not implemented. Production transports must serialize commands, enforce deadlines, handle reports from the selected descriptor, and distinguish unsolicited notifications from replies.

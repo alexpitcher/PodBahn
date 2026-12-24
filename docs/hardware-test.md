@@ -7,7 +7,7 @@ Perform tests parked, ignition safely managed. Start with stock firmware and ori
 | Gate | Evidence required | Status |
 |---|---|---|
 | P0 | APK launches, no device and attached/detached states work | not run |
-| P1 | permission and config/interface/endpoint report; denial and disconnect handled | not run |
+| P1 | permission and config/interface/endpoint report; active config and active HID alternate + input/output/feature report lengths where readable; denial and disconnect handled | not run |
 | P2 | safe iUI configuration selection after eject, no disk writes | not implemented |
 | P3 | iAP identification and negotiated capabilities | not implemented |
 | P4 | genuine remote metadata/control and authentication outcome | not implemented |
@@ -15,3 +15,5 @@ Perform tests parked, ignition safely managed. Start with stock firmware and ori
 | P6 | ignition, cold start, reconnect, steering wheel controls, no regressions | not implemented |
 
 Record model, OS build/version, device generation, firmware version, gate, expected/observed result and redacted diagnostic output. Do not log serials, music names, raw certificate/key material, private paths or photos of vehicle identifiers. Emulator tests cannot satisfy USB or audio hardware gates.
+
+For P1, a failed GET_CONFIGURATION, GET_INTERFACE or HID GET_DESCRIPTOR is valid diagnostic evidence. These bounded standard IN requests never claim an interface or alter configuration. HID report sizes alone do not identify the Apple accessory protocol. Share the report after inspection finishes; do not force-detach an Android driver.

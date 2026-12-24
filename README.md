@@ -4,7 +4,7 @@
 
 Native legacy iPod accessory integration for Android head units. The physical iPod owns playback and its library; PodBahn is the accessory, not a USB-drive music player.
 
-**Current status: diagnostic + offline player preview.** Enumerates USB descriptors and exports a redacted report. A transport-neutral iAP1 command codec and session drive a synthetic demo device (no audio). Real USB HID transport, authentication, audio routing and device compatibility still require validation.
+**Current status: diagnostic + offline player preview.** Enumerates USB descriptors, reads the active configuration and available HID report layouts, and exports a redacted report. A transport-neutral iAP1 command codec and session drive a synthetic demo device (no audio). Real USB HID transport, authentication, audio routing and device compatibility still require validation.
 
 ## Build
 
@@ -33,8 +33,8 @@ UI tests use Compose semantics and actual injected touch gestures; Android 8 and
 
 1. Open PodBahn with no iPod connected.
 2. Plug a stock iPod Classic into a full-data USB port. Press Refresh if needed.
-3. Select the Apple USB device to grant access and inspect raw descriptors.
-4. Share the redacted report. No serial numbers, music metadata or files are read.
+3. Select the Apple USB device to grant access. The background inspection attempts standard read-only USB requests for the active configuration and HID report sizes.
+4. Wait until inspection completes, then share the redacted report. No serial numbers, music metadata or files are read. If a HID query is denied, that result is useful too; don't force an interface claim.
 5. Follow [the hardware test plan](docs/hardware-test.md) before attempting iAP configuration switching.
 
 ## Architecture and scope
