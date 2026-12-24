@@ -20,7 +20,7 @@ import androidx.compose.ui.graphics.*
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.*
-import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.ui.semantics.*
@@ -85,30 +85,55 @@ private fun sleeve(i:Int): ImageBitmap {
 
 @Composable
 private fun Tab(label:String,tag:String,active:Boolean=false,action:()->Unit) {
+    val source=remember { MutableInteractionSource() }
+    val pressed by source.collectIsPressedAsState()
     Box(Modifier.height(58.dp).widthIn(min=76.dp).testTag(tag)
-        .semantics { selected=active }.clickable(role=Role.Tab,onClick=action)
-        .padding(horizontal=14.dp),contentAlignment=Alignment.Center) {
-        Text(label,color=if(active) Color.White else Color(0xffa3aab3),fontSize=17.sp,
-            fontWeight=if(active) FontWeight.Medium else FontWeight.Normal)
-        if(active) Box(Modifier.align(Alignment.BottomCenter).width(32.dp).height(2.dp).background(Amber))
+        .semantics { selected=active }.clickable(interactionSource=source,indication=null,role=Role.Tab,onClick=action)
+        .padding(horizontal=2.dp,vertical=10.dp)
+        .background(if(active || pressed) Brush.verticalGradient(listOf(Color.Black,Color(0xff303133)))
+            else Brush.verticalGradient(listOf(Color.Transparent,Color.Transparent)),RoundedCornerShape(7.dp))
+        .padding(horizontal=17.dp),contentAlignment=Alignment.Center) {
+        Text(label,color=if(active || pressed) Color.White else Color(0xffbcbdbf),fontSize=17.sp,
+            style=TextStyle(shadow=Shadow(Color.Black,androidx.compose.ui.geometry.Offset(0f,1f),1f)),
+            fontWeight=if(active) FontWeight.Bold else FontWeight.Normal)
     }
 }
 
 @Composable
-private fun Transport(label:String,tag:String,primary:Boolean=false,action:()->Unit) {
+private fun RowScope.Transport(label:String,tag:String,primary:Boolean=false,action:()->Unit) {
     val source=remember { MutableInteractionSource() }
     val down by source.collectIsPressedAsState()
-    val rim=Brush.verticalGradient(listOf(Color.Black,Color(0xff626871)))
-    val face=Brush.verticalGradient(if(down) listOf(Color(0xff62656a),Color(0xffb7bbc0))
-        else listOf(Color(0xfffafbfd),Color(0xffcaced3),Color(0xffa2a7ae),Color(0xffd7dade)))
-    Box(Modifier.size(if(primary) 100.dp else 80.dp).testTag(tag)
-        .semantics { contentDescription=label }.clip(CircleShape)
+    Box(Modifier.weight(1f).height(92.dp).testTag(tag)
+        .semantics { contentDescription=label }
         .clickable(interactionSource=source,indication=null,role=Role.Button,onClick=action)
-        .background(rim).padding(3.dp).background(Color.Black,CircleShape)
-        .padding(if(down) 5.dp else 3.dp).background(face,CircleShape)
-        .border(1.dp,Color.White.copy(alpha=0.38f),CircleShape),contentAlignment=Alignment.Center) {
-        MediaGlyph(label.lowercase(java.util.Locale.ROOT),dark,Modifier.size(if(primary) 44.dp else 34.dp))
+        .background(if(down) Color(0x88000000) else Color.Transparent),contentAlignment=Alignment.Center) {
+        Canvas(Modifier.size(if(primary) 46.dp else 40.dp).offset(y=if(down) 2.dp else 0.dp)) {
+            val u=size.minDimension
+            val shape=Path()
+            fun triangle(x:Float,width:Float) {
+                shape.moveTo(x*u,0.19f*u)
+                shape.lineTo((x+width)*u,0.5f*u)
+                shape.lineTo(x*u,0.81f*u)
+                shape.close()
+            }
+            when(label) {
+                "Pause" -> for(x in listOf(0.23f,0.58f))
+                    shape.addRect(androidx.compose.ui.geometry.Rect(x*u,0.16f*u,(x+0.19f)*u,0.84f*u))
+                "Play" -> triangle(0.25f,0.59f)
+                "Previous" -> { triangle(0.96f,-0.46f);triangle(0.5f,-0.46f) }
+                else -> { triangle(0.04f,0.46f);triangle(0.5f,0.46f) }
+            }
+            translate(top=if(down) -1.dp.toPx() else 2.dp.toPx()) { drawPath(shape,Color.Black) }
+            drawPath(shape,Brush.verticalGradient(if(down) listOf(Color.Gray,Color.LightGray)
+                else listOf(Color.White,Color(0xffe5e6e8),Color(0xffa2a4a8),Color(0xffd1d2d4))))
+        }
     }
+}
+
+@Composable
+private fun Seam() {
+    Box(Modifier.width(1.dp).height(92.dp).background(Color.Black))
+    Box(Modifier.width(1.dp).height(92.dp).background(Color(0x22ffffff)))
 }
 
 @Composable
@@ -135,7 +160,7 @@ private fun AluminiumContent(exit:()->Unit) {
     fun play(i:Int) { track=i;seconds=0;playing=true;mode=1 }
     BackHandler { if(mode==0) exit() else mode=0 }
     Column(Modifier.fillMaxSize().background(Color.Black).safeDrawingPadding()) {
-        Row(Modifier.fillMaxWidth().background(Color.Black).padding(horizontal=12.dp),verticalAlignment=Alignment.CenterVertically,
+        Row(Modifier.fillMaxWidth().background(Brush.verticalGradient(listOf(Color(0xff262729),Color(0xff101113),Color.Black))).padding(horizontal=12.dp),verticalAlignment=Alignment.CenterVertically,
             horizontalArrangement=Arrangement.spacedBy(8.dp)) {
             Tab("‹  Demo","lab-exit",action=exit)
             Spacer(Modifier.weight(1f))
@@ -148,7 +173,7 @@ private fun AluminiumContent(exit:()->Unit) {
             Spacer(Modifier.weight(1f))
             Text("No audio",color=Color(0xff949ba5),fontSize=14.sp,modifier=Modifier.width(84.dp))
         }
-        BoxWithConstraints(Modifier.fillMaxWidth().weight(1f).background(Brush.verticalGradient(listOf(if(mode==0) Color.Black else Color(0xff1c2027),Color.Black)))) {
+        BoxWithConstraints(Modifier.fillMaxWidth().weight(1f).background(Brush.verticalGradient(listOf(if(mode==0) Color.Black else Color(0xff212224),Color.Black)))) {
             val w=maxWidth
             val h=maxHeight
             if(mode==0) {
@@ -198,21 +223,47 @@ private fun AluminiumContent(exit:()->Unit) {
                 }
             } else if(mode==1) {
                 Row(Modifier.fillMaxSize().padding(24.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(30.dp)) {
-                    Image(covers[selected],albums[selected],Modifier.size(minOf(w*0.40f,h-52.dp)).shadow(12.dp).clickable { mode=2 })
-                    Column(Modifier.weight(1f).verticalScroll(rememberScrollState()),verticalArrangement=Arrangement.spacedBy(12.dp)) {
-                        Text(artists[selected],fontSize=22.sp,color=Color(0xffb2cce6))
-                        Text(if(track==0) songs[selected] else "After Hours",fontSize=42.sp,letterSpacing=(-1.4).sp,color=Color.White,fontWeight=FontWeight.Light)
-                        Text(albums[selected],fontSize=18.sp,color=Color.LightGray)
-                        Box(Modifier.fillMaxWidth().height(12.dp).clip(RoundedCornerShape(6.dp)).background(Color.Black).border(1.dp,Color.DarkGray,RoundedCornerShape(6.dp))) {
-                            Box(Modifier.fillMaxWidth(seconds/216f).fillMaxHeight().background(blue))
+                    Image(covers[selected],albums[selected],Modifier.size(minOf(w*0.40f,h-52.dp)).drawBehind {
+                        for (i in 10 downTo 1) {
+                            val spread=i.dp.toPx()
+                            drawRect(Color(0x16000000),androidx.compose.ui.geometry.Offset(-spread,6.dp.toPx()-spread),
+                                androidx.compose.ui.geometry.Size(size.width+2*spread,size.height+2*spread))
                         }
-                        Row(Modifier.fillMaxWidth(),horizontalArrangement=Arrangement.SpaceBetween) {
+                    }.clickable { mode=2 })
+                    Column(Modifier.weight(1f).verticalScroll(rememberScrollState()),verticalArrangement=Arrangement.spacedBy(12.dp)) {
+                        Column(Modifier.fillMaxWidth(),horizontalAlignment=Alignment.CenterHorizontally,
+                            verticalArrangement=Arrangement.spacedBy(4.dp)) {
+                            Text(artists[selected],fontSize=20.sp,color=Color(0xffb9babc),fontWeight=FontWeight.Medium)
+                            Text(if(track==0) songs[selected] else "After Hours",fontSize=34.sp,
+                                letterSpacing=(-0.8).sp,color=Color.White,fontWeight=FontWeight.Bold,
+                                style=TextStyle(shadow=Shadow(Color.Black,androidx.compose.ui.geometry.Offset(0f,2f),2f)))
+                            Text(albums[selected],fontSize=19.sp,color=Color(0xffb9babc))
+                        }
+                        Row(Modifier.fillMaxWidth().padding(vertical=14.dp),verticalAlignment=Alignment.CenterVertically,
+                            horizontalArrangement=Arrangement.spacedBy(12.dp)) {
                             Text("%d:%02d".format(seconds/60,seconds%60),color=Color.LightGray)
+                            Canvas(Modifier.weight(1f).height(24.dp)) {
+                                val m=size.height/2
+                                val r=8.dp.toPx()
+                                val x=r+(size.width-2*r)*seconds/216f
+                                val start=androidx.compose.ui.geometry.Offset(0f,m)
+                                val end=androidx.compose.ui.geometry.Offset(size.width,m)
+                                drawLine(Color(0xff494a4d),start.copy(y=m+1.dp.toPx()),end.copy(y=m+1.dp.toPx()),8.dp.toPx(),StrokeCap.Round)
+                                drawLine(Color.Black,start,end,8.dp.toPx(),StrokeCap.Round)
+                                drawLine(Color(0xff919497),start,end.copy(x=x),5.dp.toPx(),StrokeCap.Round)
+                                drawCircle(Color.Black,r+1.dp.toPx(),androidx.compose.ui.geometry.Offset(x,m+1.dp.toPx()))
+                                drawCircle(Brush.verticalGradient(listOf(Color.White,Color(0xff999b9e),Color.White)),r,androidx.compose.ui.geometry.Offset(x,m))
+                            }
                             Text("−%d:%02d".format((216-seconds)/60,(216-seconds)%60),color=Color.LightGray)
                         }
-                        Row(Modifier.fillMaxWidth().padding(top=10.dp),horizontalArrangement=Arrangement.SpaceEvenly,verticalAlignment=Alignment.CenterVertically) {
+                        Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(9.dp))
+                            .background(Brush.verticalGradient(0f to Color(0xff535456),0.025f to Color(0xff343537),
+                                0.5f to Color(0xff202123),1f to Color(0xff111214)))
+                            .border(1.dp,Color.Black,RoundedCornerShape(9.dp)),verticalAlignment=Alignment.CenterVertically) {
                             Transport("Previous","lab-prev") { play(1-track) }
+                            Seam()
                             Transport(if(playing) "Pause" else "Play","lab-play",true) { if(seconds>=216) seconds=0;playing=!playing }
+                            Seam()
                             Transport("Next","lab-next") { play(1-track) }
                         }
                     }
@@ -242,7 +293,7 @@ private fun AluminiumContent(exit:()->Unit) {
                                 .padding(horizontal=16.dp),verticalAlignment=Alignment.CenterVertically) {
                                 Text("0"+(i+1),color=Color.Gray,fontSize=15.sp,modifier=Modifier.width(44.dp))
                                 Text(title,color=Color.White,fontSize=19.sp,modifier=Modifier.weight(1f))
-                                MediaGlyph("play",Amber,Modifier.size(22.dp))
+                                MediaGlyph("play",Color.LightGray,Modifier.size(22.dp))
                             }
                         }
                     }
