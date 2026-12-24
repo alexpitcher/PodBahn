@@ -70,7 +70,12 @@ class PlayerSmokeTest {
                     screenshot("index")
                     tap("song-0")
                     compose.onNodeWithTag("lab-play").assertContentDescriptionEquals("Pause").assertIsDisplayed()
+                    // Wait for the compositor to present Deck. Semantics can precede pixels.
+                    val prior = File(inst.targetContext.filesDir, "ui-$mode-index.png").readBytes()
+                    val deck = File(inst.targetContext.filesDir, "ui-$mode-deck.png")
+                    SystemClock.sleep(800)
                     screenshot("deck")
+                    check(!prior.contentEquals(deck.readBytes())) { "Stale Index frame in Deck capture" }
                     tap("lab-play")
                     compose.onNodeWithTag("lab-play").assertContentDescriptionEquals("Play").assertIsDisplayed()
                     tap("lab-0")
