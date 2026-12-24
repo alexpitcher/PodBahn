@@ -1,0 +1,14 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1200" height="320" viewBox="0 0 1200 320" role="img" aria-labelledby="title desc">
+<title id="title">PodBahn</title><desc id="desc">Amber road and click-wheel emblem with PodBahn wordmark on charcoal. Classic hardware. Modern roads.</desc>
+<rect width="1200" height="320" rx="28" fill="#151515"/>
+<g transform="translate(220 72) scale(2.75)">
+<rect x="10" y="3" width="44" height="58" rx="8" fill="#242424" stroke="#e7a05a" stroke-width="2"/>
+<rect x="16" y="10" width="32" height="17" rx="2" fill="#e7a05a"/>
+<circle cx="32" cy="43" r="12" fill="none" stroke="#e7a05a" stroke-width="2"/>
+<circle cx="32" cy="43" r="4.5" fill="#e7a05a"/>
+<path d="M32 12 L27 25 M36 12 L41 25" stroke="#242424" stroke-width="2"/>
+<path d="M33 13 L34 16 M34 19 L35 23" stroke="#242424" stroke-width="1.5"/>
+</g>
+<text x="435" y="161" fill="#fff" font-family="system-ui, Arial, sans-serif" font-size="88" font-weight="700" letter-spacing="-3">Pod<tspan fill="#e7a05a">Bahn</tspan></text>
+<text x="440" y="215" fill="#a6a6a6" font-family="system-ui, Arial,sans-serif" font-size="28">Classic hardware. Modern roads.</text>
+</svg>

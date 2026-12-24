@@ -1,0 +1,17 @@
+# Hardware acceptance
+
+Initial platform: Eonon E39X7A, RK3562, advertised Android 14, 1024x600, and stock 80 GB sixth-generation iPod Classic. Actual firmware and USB behaviour are unverified. Other candidates: iPod nano 3G, iPod mini and iPhone 3GS. No compatibility claim until a physical test passes.
+
+Perform tests parked, ignition safely managed. Start with stock firmware and original storage. Use a known working data cable and full-data USB port. Never remove or format a user's storage for this test.
+
+| Gate | Evidence required | Status |
+|---|---|---|
+| P0 | APK launches, no device and attached/detached states work | not run |
+| P1 | permission and config/interface/endpoint report; denial and disconnect handled | not run |
+| P2 | safe iUI configuration selection after eject, no disk writes | not implemented |
+| P3 | iAP identification and negotiated capabilities | not implemented |
+| P4 | genuine remote metadata/control and authentication outcome | not implemented |
+| P5 | digital PCM audio through speakers, sample rate, focus, interruption | not implemented |
+| P6 | ignition, cold start, reconnect, steering wheel controls, no regressions | not implemented |
+
+Record model, OS build/version, device generation, firmware version, gate, expected/observed result and redacted diagnostic output. Do not log serials, music names, raw certificate/key material, private paths or photos of vehicle identifiers. Emulator tests cannot satisfy USB or audio hardware gates.
