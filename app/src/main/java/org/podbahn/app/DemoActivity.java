@@ -30,7 +30,10 @@ public final class DemoActivity extends Activity {
     private final Runnable tick=new Runnable(){@Override public void run(){refresh();handler.postDelayed(this,1000);}};
     @Override public void onCreate(Bundle state){
         super.onCreate(state);
-        session=new PlayerSession(new DemoTransport(SystemClock::elapsedRealtime));
+        DemoTransport device=new DemoTransport(SystemClock::elapsedRealtime);
+        // Synthetic report sizes for preview only, not assumptions about hardware.
+        HidFraming hid=new HidFraming(new HidFraming.Definition(1,6),new HidFraming.Definition(2,10));
+        session=new PlayerSession(frame->hid.decode(hid.encode(device.exchange(hid.decode(hid.encode(frame))))));
         build(); refresh();
     }
     @Override protected void onResume(){super.onResume();handler.removeCallbacks(tick);handler.post(tick);}
