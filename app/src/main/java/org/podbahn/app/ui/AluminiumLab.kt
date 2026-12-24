@@ -81,10 +81,15 @@ private fun sleeve(i:Int): ImageBitmap {
 
 @Composable
 private fun Key(label:String,tag:String,active:Boolean=false,mod:Modifier=Modifier,action:()->Unit) {
-    Box(mod.height(56.dp).clip(RoundedCornerShape(8.dp)).background(if(active) blue else glass)
+    Box(mod.height(if(tag in listOf("lab-play","lab-prev","lab-next")) 76.dp else 56.dp).clip(RoundedCornerShape(8.dp)).background(if(active) blue else glass)
         .border(1.dp,Color(0x88000000),RoundedCornerShape(8.dp)).testTag(tag).clickable(onClick=action)
         .padding(horizontal=16.dp),contentAlignment=Alignment.Center) {
-        Text(label,color=Color.White,fontSize=17.sp,fontWeight=FontWeight.Bold,maxLines=1)
+        if (tag in listOf("lab-play","lab-prev","lab-next")) {
+            Column(horizontalAlignment=Alignment.CenterHorizontally) {
+                MediaGlyph(if(label=="Prev") "previous" else label.lowercase(java.util.Locale.ROOT),Color.White,Modifier.size(30.dp))
+                Text(label,color=Color.White,fontSize=12.sp)
+            }
+        } else Text(label,color=Color.White,fontSize=17.sp,fontWeight=FontWeight.Bold,maxLines=1)
     }
 }
 
@@ -129,7 +134,7 @@ fun AluminiumLab(exit:()->Unit) {
                     val offset=i-pager.currentPage-pager.currentPageOffsetFraction
                     val d=abs(offset).coerceAtMost(1f)
                     Column(Modifier.padding(top=14.dp).zIndex(10f-abs(offset)).graphicsLayer {
-                        cameraDistance=14*density*50
+                        cameraDistance=12*density
                         rotationY= -offset.coerceIn(-1f,1f)*54
                         scaleX=1f-d*0.18f;scaleY=scaleX
                         translationX=offset.coerceIn(-1f,1f)*side.toPx()*0.13f
@@ -138,9 +143,9 @@ fun AluminiumLab(exit:()->Unit) {
                             if(i==pager.currentPage) { select(i);mode=2 }
                             else scope.launch { pager.animateScrollToPage(i) }
                         })
-                        Box(Modifier.size(side).alpha(0.34f)) {
-                            Image(covers[i],null,Modifier.fillMaxSize().graphicsLayer { scaleY= -1f })
-                            Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color.Transparent,Color.Black),endY=105f)))
+                        Box(Modifier.width(side).height(h-side-14.dp).clipToBounds().alpha(0.42f)) {
+                            Image(covers[i],null,Modifier.align(Alignment.TopCenter).wrapContentHeight(Alignment.Top, unbounded=true).size(side).graphicsLayer { scaleY= -1f })
+                            Box(Modifier.fillMaxSize().background(Brush.verticalGradient(listOf(Color.Transparent,Color.Black),endY=with(androidx.compose.ui.platform.LocalDensity.current) { (side*0.25f).toPx() })))
                         }
                     }
                 }

@@ -22,8 +22,12 @@ collect_screenshots() {
 
 for mode in landscape portrait; do
   if [[ "$mode" == landscape ]]; then
-    adb shell wm size 600x1024
-    adb shell settings put system user_rotation 1
+    if [[ "$(adb shell getprop ro.build.version.sdk | tr -d '\r')" == 26 ]]; then
+      adb shell wm size 600x1024
+      adb shell settings put system user_rotation 1
+    else
+      adb shell wm size 1024x600
+    fi
   else
     adb shell settings put system user_rotation 0
     adb shell wm size 600x1024

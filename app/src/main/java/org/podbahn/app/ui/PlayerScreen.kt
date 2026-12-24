@@ -229,7 +229,7 @@ private fun MediaControl(label: String, action: () -> Unit, modifier: Modifier, 
 
 /** Familiar transport symbols, drawn as original simple geometric shapes. Labels supply accessibility. */
 @Composable
-private fun MediaGlyph(symbol: String, color: Color, modifier: Modifier) {
+internal fun MediaGlyph(symbol: String, color: Color, modifier: Modifier) {
     Canvas(modifier) {
         val w=size.width; val h=size.height
         fun triangle(a: Float, b: Float, c: Float) {
