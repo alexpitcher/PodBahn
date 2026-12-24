@@ -58,6 +58,13 @@ jobs:
             app/build/outputs/apk/debug/app-debug.apk.sha256
           if-no-files-found: error
           retention-days: 7
+      - name: Instrumentation APK
+        uses: actions/upload-artifact@v4
+        with:
+          name: PodBahn-instrumentation
+          path: app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk
+          if-no-files-found: error
+          retention-days: 7
       - name: Test and lint reports
         if: always()
         uses: actions/upload-artifact@v4
@@ -84,6 +91,10 @@ jobs:
       - uses: actions/download-artifact@v4
         with:
           name: PodBahn-debug
+          path: apk
+      - uses: actions/download-artifact@v4
+        with:
+          name: PodBahn-instrumentation
           path: apk
       - name: Locate hosted Android SDK
         run: |

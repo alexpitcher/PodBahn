@@ -13,7 +13,7 @@ if [[ -z "$sdk" || ! -f "$sdk/platforms/android-35/android.jar" ]]; then
 fi
 signer="$sdk/build-tools/35.0.0/apksigner"
 [[ -x "$signer" ]] || { echo "Android build-tools 35.0.0 required" >&2; exit 1; }
-"$gradle_cmd" --no-daemon --stacktrace :app:testDebugUnitTest :app:lintDebug :app:assembleDebug
+"$gradle_cmd" --no-daemon --stacktrace :app:testDebugUnitTest :app:lintDebug :app:assembleDebug :app:assembleDebugAndroidTest
 apk=app/build/outputs/apk/debug/app-debug.apk
 test -s "$apk"
 "$signer" verify --verbose "$apk"
