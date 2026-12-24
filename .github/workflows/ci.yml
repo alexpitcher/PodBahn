@@ -8,7 +8,7 @@ permissions:
   contents: read
 concurrency:
   group: podbahn-ci-${{ github.workflow }}-${{ github.ref }}
-  cancel-in-progress: true
+  cancel-in-progress: false
 jobs:
   runner-smoke:
     name: Selected runner starts
@@ -35,7 +35,7 @@ jobs:
           java-version: '17'
       - uses: gradle/actions/setup-gradle@v4
         with:
-          gradle-version: '8.10.2'
+          validate-wrappers: true
       - name: Locate hosted Android SDK
         run: |
           sdk="${ANDROID_HOME:-${ANDROID_SDK_ROOT:-/usr/local/lib/android/sdk}}"

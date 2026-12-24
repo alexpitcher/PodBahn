@@ -56,3 +56,7 @@ LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE, ARISING FROM,
 OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR OTHER DEALINGS IN THE
 SOFTWARE.
 ~~~
+
+## Gradle wrapper (build tooling only)
+
+Unmodified wrapper launch scripts and JAR from [Gradle v8.10.2](https://github.com/gradle/gradle/tree/v8.10.2), Apache-2.0; license in `licenses/gradle-LICENSE.txt`. The wrapper JAR SHA-256 matches the published 8.10.2 checksum. The distribution URL and checksum pin the stable 8.10.2 binary.

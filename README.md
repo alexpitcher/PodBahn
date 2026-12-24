@@ -8,7 +8,7 @@ Native legacy iPod accessory integration for Android head units. The physical iP
 
 ## Build
 
-Install JDK 17, Android SDK 35 and Gradle 8.10.2. From the repository root:
+Install JDK 17 and Android SDK 35. The checked-in Gradle wrapper downloads pinned Gradle 8.10.2. From the repository root:
 
 ```sh
 bash scripts/verify.sh
@@ -18,7 +18,7 @@ CI runs the same verification script and uploads the debug APK, SHA-256 checksum
 
 ## Preview in Android Studio
 
-Open the repository root as a Gradle project (JDK 17, Gradle 8.10.2, SDK 35). Run the app on an emulator or Android device, then tap **Player preview**. The demo uses synthetic metadata and protocol replies; play/pause, previous/next and track selection actually exercise the iAP command layer without a physical iPod. No music is played. A landscape 1024×600 emulator is the design target.
+Clone the repo in Android Studio using Get from VCS, then open the repository root as a Gradle project (JDK 17, checked-in wrapper, SDK 35). Run the app on an emulator or Android device, then tap **Player preview**. The demo uses synthetic metadata and protocol replies; play/pause, previous/next and track selection actually exercise the iAP command layer without a physical iPod. No music is played. A landscape 1024×600 emulator is the design target.
 
 ## First hardware test
 
