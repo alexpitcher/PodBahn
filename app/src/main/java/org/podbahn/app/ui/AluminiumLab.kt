@@ -25,6 +25,8 @@ import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.ui.semantics.*
 import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.font.Font
+import org.podbahn.app.R
 import androidx.compose.material3.ProvideTextStyle
 import androidx.compose.ui.text.TextStyle
 import kotlinx.coroutines.launch
@@ -94,7 +96,7 @@ private fun Tab(label:String,tag:String,active:Boolean=false,action:()->Unit) {
             else Brush.verticalGradient(listOf(Color.Transparent,Color.Transparent)),RoundedCornerShape(7.dp))
         .padding(horizontal=17.dp),contentAlignment=Alignment.Center) {
         Text(label,color=if(active || pressed) Color.White else Color(0xffbcbdbf),fontSize=17.sp,
-            style=TextStyle(shadow=Shadow(Color.Black,androidx.compose.ui.geometry.Offset(0f,1f),1f)),
+            style=androidx.compose.material3.LocalTextStyle.current.copy(shadow=Shadow(Color.Black,androidx.compose.ui.geometry.Offset(0f,1f),1f)),
             fontWeight=if(active) FontWeight.Bold else FontWeight.Normal)
     }
 }
@@ -138,7 +140,7 @@ private fun Seam() {
 
 @Composable
 fun AluminiumLab(exit:()->Unit) {
-    ProvideTextStyle(TextStyle(fontFamily=FontFamily.SansSerif,letterSpacing=(-0.25).sp)) {
+    ProvideTextStyle(TextStyle(fontFamily=FontFamily(Font(R.font.arimo)),letterSpacing=(-0.25).sp)) {
         AluminiumContent(exit)
     }
 }
@@ -160,24 +162,24 @@ private fun AluminiumContent(exit:()->Unit) {
     fun play(i:Int) { track=i;seconds=0;playing=true;mode=1 }
     BackHandler { if(mode==0) exit() else mode=0 }
     Column(Modifier.fillMaxSize().background(Color.Black).safeDrawingPadding()) {
-        Row(Modifier.fillMaxWidth().background(Brush.verticalGradient(listOf(Color(0xff262729),Color(0xff101113),Color.Black))).padding(horizontal=12.dp),verticalAlignment=Alignment.CenterVertically,
-            horizontalArrangement=Arrangement.spacedBy(8.dp)) {
-            Tab("‹  Demo","lab-exit",action=exit)
-            Spacer(Modifier.weight(1f))
-            listOf("Sleeves","Deck","Index").forEachIndexed { i,name ->
-                Tab(name,"lab-"+i,mode==i) {
-                    if(i==0) scope.launch { pager.scrollToPage(selected) }
-                    mode=i
+        if(mode!=0) {
+            Row(Modifier.fillMaxWidth().background(Brush.verticalGradient(listOf(Color(0xff303033),Color(0xff121214))))
+                .padding(horizontal=10.dp),verticalAlignment=Alignment.CenterVertically) {
+                Tab("‹  Albums","lab-0") {
+                    scope.launch { pager.scrollToPage(selected) }
+                    mode=0
                 }
+                Spacer(Modifier.weight(1f))
+                Text(if(mode==1) "Now Playing" else "Album Index",fontSize=20.sp,fontWeight=FontWeight.Bold,color=Color.White)
+                Spacer(Modifier.weight(1f))
+                Tab(if(mode==1) "Track list" else "Player","lab-switch") { mode=if(mode==1) 2 else 1 }
             }
-            Spacer(Modifier.weight(1f))
-            Text("No audio",color=Color(0xff949ba5),fontSize=14.sp,modifier=Modifier.width(84.dp))
         }
         BoxWithConstraints(Modifier.fillMaxWidth().weight(1f).background(Brush.verticalGradient(listOf(if(mode==0) Color.Black else Color(0xff212224),Color.Black)))) {
             val w=maxWidth
             val h=maxHeight
             if(mode==0) {
-                val side=minOf(h*0.74f,w*0.41f)
+                val side=minOf(h*0.70f,w*0.405f)
                 HorizontalPager(state=pager,pageSize=PageSize.Fixed(side),contentPadding=PaddingValues(horizontal=(w-side)/2),
                     modifier=Modifier.fillMaxSize().testTag("shelf")) { i ->
                     Box(Modifier.fillMaxSize().testTag("sleeve-"+i).clickable(onClickLabel=albums[i]) {
@@ -189,7 +191,7 @@ private fun AluminiumContent(exit:()->Unit) {
                     val pos=pager.currentPage+pager.currentPageOffsetFraction
                     val edge=side.toPx()
                     val mid=size.width/2
-                    val y=size.height*0.415f
+                    val y=size.height*0.403f
                     val canvas=drawContext.canvas.nativeCanvas
                     val paint=Paint(Paint.ANTI_ALIAS_FLAG or Paint.FILTER_BITMAP_FLAG)
                     val source=floatArrayOf(0f,0f,512f,0f,512f,512f,0f,512f)
@@ -208,25 +210,34 @@ private fun AluminiumContent(exit:()->Unit) {
                                 else floatArrayOf(x-half,y-left,x+half,y-right,x+half,yr,x-half,yl)
                             val matrix=android.graphics.Matrix()
                             matrix.setPolyToPoly(source,0,dest,0,4)
-                            paint.alpha=if(mirror) 105 else 255
+                            paint.alpha=if(mirror) 84 else 255
                             canvas.drawBitmap(covers[i].asAndroidBitmap(),matrix,paint)
                         }
                         project(true)
                         project(false)
                     }
-                    drawRect(Brush.verticalGradient(listOf(Color.Transparent,Color.Black.copy(alpha=0.95f)),
-                        startY=y+edge*0.44f,endY=size.height))
+                    // Extinguish reflected pixels above the caption, even on a bright sleeve.
+                    val floor=y+edge*0.5f
+                    val cutoff=(size.height-86.dp.toPx()).coerceAtLeast(floor+1f)
+                    drawRect(Brush.verticalGradient(0f to Color.Transparent,0.52f to Color.Black.copy(alpha=0.72f),
+                        1f to Color.Black,startY=floor,endY=cutoff))
+                }
+                Row(Modifier.align(Alignment.BottomCenter).fillMaxWidth().padding(horizontal=14.dp,vertical=8.dp),
+                    verticalAlignment=Alignment.CenterVertically) {
+                    Tab("‹  Demo","lab-exit",action=exit)
+                    Spacer(Modifier.weight(1f))
+                    Tab("Player  ›","lab-player") { mode=1 }
                 }
                 Column(Modifier.align(Alignment.BottomCenter).padding(bottom=16.dp),horizontalAlignment=Alignment.CenterHorizontally) {
-                    Text(albums[pager.currentPage],color=Color.White,fontSize=27.sp,letterSpacing=(-0.6).sp,fontWeight=FontWeight.Medium,modifier=Modifier.testTag("shelf-title"))
-                    Text(artists[pager.currentPage],color=Color(0xffc0cad6),fontSize=18.sp)
+                    Text(albums[pager.currentPage],color=Color.White,fontSize=26.sp,letterSpacing=(-0.45).sp,fontWeight=FontWeight.Bold,modifier=Modifier.testTag("shelf-title"))
+                    Text(artists[pager.currentPage],color=Color(0xffbbbbbd),fontSize=18.sp)
                 }
             } else if(mode==1) {
                 Row(Modifier.fillMaxSize().padding(24.dp),verticalAlignment=Alignment.CenterVertically,horizontalArrangement=Arrangement.spacedBy(30.dp)) {
                     Image(covers[selected],albums[selected],Modifier.size(minOf(w*0.40f,h-52.dp)).drawBehind {
-                        for (i in 10 downTo 1) {
+                        for (i in 7 downTo 1) {
                             val spread=i.dp.toPx()
-                            drawRect(Color(0x16000000),androidx.compose.ui.geometry.Offset(-spread,6.dp.toPx()-spread),
+                            drawRect(Color(0x0e000000),androidx.compose.ui.geometry.Offset(-spread,4.dp.toPx()-spread),
                                 androidx.compose.ui.geometry.Size(size.width+2*spread,size.height+2*spread))
                         }
                     }.clickable { mode=2 })
@@ -236,7 +247,7 @@ private fun AluminiumContent(exit:()->Unit) {
                             Text(artists[selected],fontSize=20.sp,color=Color(0xffb9babc),fontWeight=FontWeight.Medium)
                             Text(if(track==0) songs[selected] else "After Hours",fontSize=34.sp,
                                 letterSpacing=(-0.8).sp,color=Color.White,fontWeight=FontWeight.Bold,
-                                style=TextStyle(shadow=Shadow(Color.Black,androidx.compose.ui.geometry.Offset(0f,2f),2f)))
+                                style=androidx.compose.material3.LocalTextStyle.current.copy(shadow=Shadow(Color.Black,androidx.compose.ui.geometry.Offset(0f,2f),2f)))
                             Text(albums[selected],fontSize=19.sp,color=Color(0xffb9babc))
                         }
                         Row(Modifier.fillMaxWidth().padding(vertical=14.dp),verticalAlignment=Alignment.CenterVertically,
@@ -252,13 +263,30 @@ private fun AluminiumContent(exit:()->Unit) {
                                 drawLine(Color.Black,start,end,8.dp.toPx(),StrokeCap.Round)
                                 drawLine(Color(0xff919497),start,end.copy(x=x),5.dp.toPx(),StrokeCap.Round)
                                 drawCircle(Color.Black,r+1.dp.toPx(),androidx.compose.ui.geometry.Offset(x,m+1.dp.toPx()))
-                                drawCircle(Brush.verticalGradient(listOf(Color.White,Color(0xff999b9e),Color.White)),r,androidx.compose.ui.geometry.Offset(x,m))
+                                val hub=androidx.compose.ui.geometry.Offset(x,m)
+                                drawCircle(Brush.sweepGradient(listOf(Color.White,Color.Gray,Color.White,Color.LightGray,
+                                    Color.White,Color.Gray,Color.White),center=hub),r,hub)
+                                drawCircle(Color.White.copy(alpha=0.52f),r,hub,style=androidx.compose.ui.graphics.drawscope.Stroke(1f))
                             }
                             Text("−%d:%02d".format((216-seconds)/60,(216-seconds)%60),color=Color.LightGray)
                         }
                         Row(Modifier.fillMaxWidth().clip(RoundedCornerShape(9.dp))
                             .background(Brush.verticalGradient(0f to Color(0xff535456),0.025f to Color(0xff343537),
                                 0.5f to Color(0xff202123),1f to Color(0xff111214)))
+                            .drawWithCache {
+                                val random=kotlin.random.Random(37)
+                                val grain=List((size.height*2).toInt()) {
+                                    androidx.compose.ui.geometry.Offset(random.nextFloat()*size.width,random.nextFloat()*size.height)
+                                }
+                                onDrawBehind {
+                                    grain.forEachIndexed { i,pt ->
+                                        drawLine(if(i%2==0) Color(0x08ffffff) else Color(0x16000000),pt,
+                                            pt.copy(x=pt.x+size.width*0.21f),1f)
+                                    }
+                                    drawLine(Color(0x55ffffff),androidx.compose.ui.geometry.Offset(0f,1.dp.toPx()),
+                                        androidx.compose.ui.geometry.Offset(size.width,1.dp.toPx()),1f)
+                                }
+                            }
                             .border(1.dp,Color.Black,RoundedCornerShape(9.dp)),verticalAlignment=Alignment.CenterVertically) {
                             Transport("Previous","lab-prev") { play(1-track) }
                             Seam()

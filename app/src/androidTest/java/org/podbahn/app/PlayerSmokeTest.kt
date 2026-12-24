@@ -65,8 +65,10 @@ class PlayerSmokeTest {
                 if (mode == "landscape") {
                     tap("lab")
                     await("shelf-title", "Road Sessions")
+                    SystemClock.sleep(800)
                     screenshot("sleeves")
                     tap("sleeve-3")
+                    SystemClock.sleep(500)
                     screenshot("index")
                     tap("song-0")
                     compose.onNodeWithTag("lab-play").assertContentDescriptionEquals("Pause").assertIsDisplayed()

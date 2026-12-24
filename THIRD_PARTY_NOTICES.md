@@ -60,3 +60,8 @@ SOFTWARE.
 ## Gradle wrapper (build tooling only)
 
 Unmodified wrapper launch scripts and JAR from [Gradle v8.10.2](https://github.com/gradle/gradle/tree/v8.10.2), Apache-2.0; license in `licenses/gradle-LICENSE.txt`. The wrapper JAR SHA-256 matches the published 8.10.2 checksum. The distribution URL and checksum pin the stable 8.10.2 binary.
+
+
+## Arimo
+
+Unmodified Arimo variable font from https://github.com/google/fonts/tree/main/ofl/arimo (Git blob 428b8cb4539e4910832f64384b53ae73de91e423). SIL Open Font License 1.1, included in app/src/main/assets/arimo-OFL.txt.

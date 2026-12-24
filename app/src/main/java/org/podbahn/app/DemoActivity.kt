@@ -42,7 +42,19 @@ class DemoActivity : ComponentActivity() {
         setContent {
             PodBahnTheme {
                 var lab by androidx.compose.runtime.saveable.rememberSaveable { mutableStateOf(false) }
-                if (lab) org.podbahn.app.ui.AluminiumLab { lab = false }
+                if (lab) {
+                    androidx.compose.runtime.DisposableEffect(Unit) {
+                        val bars = androidx.core.view.WindowCompat.getInsetsController(window, window.decorView)
+                        val oldBehavior = bars.systemBarsBehavior
+                        bars.systemBarsBehavior = androidx.core.view.WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
+                        bars.hide(androidx.core.view.WindowInsetsCompat.Type.systemBars())
+                        onDispose {
+                            bars.show(androidx.core.view.WindowInsetsCompat.Type.systemBars())
+                            bars.systemBarsBehavior = oldBehavior
+                        }
+                    }
+                    org.podbahn.app.ui.AluminiumLab { lab = false }
+                }
                 else PlayerScreen(state, { command(Iap.TOGGLE) }, { command(Iap.PREVIOUS) },
                     { command(Iap.NEXT) }, { index -> perform { session.jump(index.toLong()) } }, { finish() }, openLab = { lab = true })
             }
