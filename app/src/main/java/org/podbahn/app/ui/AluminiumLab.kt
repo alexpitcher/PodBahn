@@ -210,17 +210,25 @@ private fun AluminiumContent(exit:()->Unit) {
                                 else floatArrayOf(x-half,y-left,x+half,y-right,x+half,yr,x-half,yl)
                             val matrix=android.graphics.Matrix()
                             matrix.setPolyToPoly(source,0,dest,0,4)
-                            paint.alpha=if(mirror) 84 else 255
+                            // Occlude the rear reflections before blending with the floor.
+                            if(mirror) {
+                                paint.color=android.graphics.Color.BLACK
+                                canvas.drawPath(android.graphics.Path().apply {
+                                    moveTo(dest[0],dest[1])
+                                    for(k in 2..6 step 2) lineTo(dest[k],dest[k+1])
+                                    close()
+                                },paint)
+                                paint.alpha=142
+                            } else paint.alpha=255
                             canvas.drawBitmap(covers[i].asAndroidBitmap(),matrix,paint)
                         }
                         project(true)
                         project(false)
                     }
-                    // Extinguish reflected pixels above the caption, even on a bright sleeve.
+                    // Let the mirror continue through the caption to the bottom edge.
                     val floor=y+edge*0.5f
-                    val cutoff=(size.height-86.dp.toPx()).coerceAtLeast(floor+1f)
-                    drawRect(Brush.verticalGradient(0f to Color.Transparent,0.52f to Color.Black.copy(alpha=0.72f),
-                        1f to Color.Black,startY=floor,endY=cutoff))
+                    drawRect(Brush.verticalGradient(0f to Color.Transparent,0.6f to Color.Black.copy(alpha=0.49f),
+                        1f to Color.Black,startY=floor,endY=size.height))
                 }
                 Row(Modifier.align(Alignment.BottomCenter).fillMaxWidth().padding(horizontal=14.dp,vertical=8.dp),
                     verticalAlignment=Alignment.CenterVertically) {
