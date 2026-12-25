@@ -2,6 +2,9 @@
 # Shared build gate for hosted Actions, dedicated runners, Jenkins and local developers.
 set -euo pipefail
 cd "$(dirname "$0")/.."
+if command -v python3 >/dev/null; then
+  python3 -B -m unittest discover -s scripts -p test_ipod_probe.py
+fi
 gradle_cmd=./gradlew
 # The wrapper properties are the single source of truth; Android Studio can update them.
 wrapper=gradle/wrapper/gradle-wrapper.properties

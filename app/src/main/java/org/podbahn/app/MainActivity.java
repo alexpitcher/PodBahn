@@ -134,6 +134,20 @@ public final class MainActivity extends ComponentActivity {
         UsbHidProbe probe=new UsbHidProbe((type,request,value,index,buffer,timeout) ->
             connection.controlTransfer(type,request,value,index,buffer,buffer.length,timeout));
         int active=probe.activeConfiguration();
+        // Inspect cached descriptors even when the OS denies GET_CONFIGURATION.
+        for (int c=0; c<device.getConfigurationCount(); c++) {
+            UsbConfiguration cfg=device.getConfiguration(c);
+            CarUsbProfile profile=new CarUsbProfile();
+            for (int i=0; i<cfg.getInterfaceCount(); i++) {
+                UsbInterface iface=cfg.getInterface(i);
+                for (int j=0; j<iface.getEndpointCount(); j++) {
+                    UsbEndpoint ep=iface.getEndpoint(j);
+                    profile.inspect(iface.getId(), iface.getAlternateSetting(), iface.getInterfaceClass(),
+                        iface.getInterfaceSubclass(), ep.getAddress(), ep.getAttributes(), ep.getMaxPacketSize());
+                }
+            }
+            out.append(profile.describe(cfg.getId(), active));
+        }
         if(active<0) { out.append("Active configuration: unavailable (standard GET_CONFIGURATION rejected).\n"); return; }
         out.append("Active configuration: ").append(active).append("\n");
         if(active==0) { out.append("Device is unconfigured; no HID descriptor query.\n"); return; }
