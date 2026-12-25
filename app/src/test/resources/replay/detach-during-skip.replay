@@ -1,0 +1,17 @@
+# The skip is written once and never repeated.
+podbahn-replay 1
+report 1 16
+# Identify for lingo 4, then ask its version.
+do identify
+> 01 00 55 03 00 01 04 f8 00 00 00 00 00 00 00 00
+> 01 00 55 03 00 0f 04 ea 00 00 00 00 00 00 00 00
+< 01 00 55 05 00 10 04 01 09 dd 00 00 00 00 00 00
+= version 265
+do next
+> 01 00 55 04 04 00 29 03 cc 00 00 00 00 00 00 00
+! detach
+= error device detached
+do state
+= state CLOSED
+do next
+= error no remote session

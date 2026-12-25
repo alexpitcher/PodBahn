@@ -94,3 +94,13 @@ If a run fails, start with the earliest failed job. An SDK or runner setup failu
 ## Audio stream lifecycle
 
 `PcmPump` copies samples and `PcmRoute` keeps at most one stream, both without Android types; `UsbPcm` supplies the `AudioRecord` and `AudioTrack` ends. `PcmTest` drives them with fake devices and a fake clock. No test here touches sound hardware, so the Android ends are only compiled.
+
+## Transcript replay
+
+Fixtures in `app/src/test/resources/replay` pin the exact HID reports of a session, the device's answers and virtual time. The format is documented at the top of `Replay.java`. `ReplayTest` runs them on the JVM; this runs one alone, without Gradle:
+
+```powershell
+python scripts/replay.py detach-during-skip
+```
+
+The traffic is synthetic. It was not captured from an iPod and says nothing about what a real one sends.
