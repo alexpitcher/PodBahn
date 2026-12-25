@@ -44,7 +44,7 @@ Identification has a four-second transaction budget. Normal requests share an ei
 
 [CarLibrary](../app/src/main/java/org/podbahn/app/CarLibrary.java) uses a separate device-side database selection. Reset the selection for top-level browsing. Count the category before selecting an entry or reading a page. Pages contain at most 64 ordered records. A database index cannot be passed directly to a queue jump.
 
-Artwork requests use a queue index and a device-reported format ID. The collector checks packet sequence, dimensions, stride and a 4 MiB allocation ceiling. Its result is raw pixel data. Format conversion, caching and binding to Cover Flow remain open work.
+Artwork requests use a queue index and a device-reported format ID. The collector checks packet sequence, dimensions, stride and a 4 MiB allocation ceiling. Its result is raw pixel data. `ArtworkImage` decodes RGB 565 in either byte order (codes `0x02` and `0x03`, after the artwork tables in [Rockbox `iap-lingo4.c`](https://github.com/Rockbox/rockbox/blob/master/apps/iap/iap-lingo4.c)); monochrome is not decoded, and inset corners are kept but not cropped because the reference does not say whether they are inclusive. `ArtworkCache` holds images by artist and album within a byte budget, for one device session. Neither is connected to Cover Flow yet, and neither has been checked against an iPod.
 
 ## Android media and audio
 
