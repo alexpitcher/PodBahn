@@ -1,0 +1,12 @@
+# The device asks for authentication. Nothing further is written.
+podbahn-replay 1
+report 1 16
+do identify
+> 01 00 55 03 00 01 04 f8 00 00 00 00 00 00 00 00
+> 01 00 55 03 00 0f 04 ea 00 00 00 00 00 00 00 00
+< 01 00 55 02 00 14 ea 00 00 00 00 00 00 00 00 00
+= error accessory authentication requested
+do state
+= state AUTH_REQUIRED
+do refresh
+= error no remote session
