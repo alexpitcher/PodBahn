@@ -80,15 +80,26 @@ public final class Iap {
         if(end==p.length) throw new IllegalArgumentException("unterminated string");
         return new String(p,offset,end-offset,StandardCharsets.UTF_8);
     }
+    /** A complete, well-formed refusal. Framing is intact, so the session can continue. */
+    public static final class Rejected extends IllegalArgumentException {
+        Rejected(int command,int status){ super("command "+command+" rejected with status "+status); }
+    }
+    // Status 6 is "pending": the real reply is still to come, so it is not a refusal.
+    private static void refusal(byte[] p,int command){
+        if(p.length==6 && u(p[0])==4 && u(p[1])==0 && u(p[2])==1 && u(p[3])!=0 && u(p[3])!=6 &&
+            u(p[4])==0 && u(p[5])==command) throw new Rejected(command,u(p[3]));
+    }
     public static byte[] response(byte[] f,int command,int minimumData){
         // Check wire framing AND expected lingo/response code, never accept stale other commands.
         byte[] p=payload(f);
+        refusal(p,command);
         if(p.length<3+minimumData || u(p[0])!=4 || u(p[1])!=0 || u(p[2])!=command+1)
             throw new IllegalArgumentException("unexpected response");
         return p;
     }
     public static void acknowledge(byte[] f,int command){
         byte[] p=payload(f);
+        refusal(p,command);
         if(p.length!=6 || u(p[0])!=4 || u(p[1])!=0 || u(p[2])!=1 || u(p[3])!=0 ||
             u(p[4])!=0 || u(p[5])!=command) throw new IllegalArgumentException("command not acknowledged");
     }

@@ -5,6 +5,8 @@ trap 'adb logcat -d -t 1500 > emulator-evidence/logcat.txt || true' EXIT
 adb install -r apk/app-debug.apk
 adb install -r apk/app-debug-androidTest.apk
 adb shell wm density 160
+# The one-off "Viewing full screen" bubble would cover the immersive screenshots.
+adb shell settings put secure immersive_mode_confirmations confirmed
 adb shell settings put system accelerometer_rotation 0
 adb shell settings put system user_rotation 0
 
@@ -12,12 +14,20 @@ adb shell settings put system user_rotation 0
 adb shell am instrument -w -r -e class org.podbahn.app.CarMediaTest \
   org.podbahn.app.test/androidx.test.runner.AndroidJUnitRunner \
   | tee emulator-evidence/media-test.txt
-grep -Eq '^OK \(1 test\)' emulator-evidence/media-test.txt
+grep -Eq '^OK \([0-9]+ tests?\)' emulator-evidence/media-test.txt
+
+adb shell am instrument -w -r -e class org.podbahn.app.PlayerStateTest \
+  org.podbahn.app.test/androidx.test.runner.AndroidJUnitRunner \
+  | tee emulator-evidence/state-test.txt
+grep -Eq '^OK \(1 test\)' emulator-evidence/state-test.txt
 
 collect_screenshots() {
   local mode="$1"
   for name in diagnostics player-paused player-playing next-track library-tracks library-albums library-album-tracks selected-track returned failure; do
     local file="ui-$mode-$name.png"
+    # The failure frame only exists after a failed run, and exec-out does not
+    # report a missing file, so ask first.
+    adb shell run-as org.podbahn.app /system/bin/ls "files/$file" 2>/dev/null | grep -q "^files/$file" || continue
     # Android 8 only provides test as a shell builtin; run-as cannot exec it.
     # Read the file directly using absolute cat and validate on the host.
     if ! adb exec-out run-as org.podbahn.app /system/bin/cat "files/$file" > "emulator-evidence/$file"; then

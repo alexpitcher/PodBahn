@@ -13,6 +13,10 @@ final class CarLink implements PlayerSession.Transport, Closeable {
         byte[] read(int timeoutMs) throws IOException;
     }
     interface Collector { boolean accept(byte[] frame) throws IOException; }
+    /** The device declined one command. The session is still usable. */
+    static final class Refused extends IOException {
+        Refused(Iap.Rejected cause) { super(cause.getMessage(),cause); }
+    }
     enum State { NEW, IDENTIFYING, REMOTE, AUTH_REQUIRED, CLOSED }
     private final Reports io;
     private final HidFraming input, output;
@@ -188,6 +192,9 @@ final class CarLink implements PlayerSession.Transport, Closeable {
             long end = System.nanoTime()+TimeUnit.SECONDS.toNanos(8);
             send(frame,end);
             collect(end,sink);
+        } catch (Iap.Rejected no) {
+            // Never retried or substituted. The caller decides what a refusal means.
+            throw new Refused(no);
         } catch (IOException | RuntimeException ex) { throw fail(ex); }
     }
     enum Key {

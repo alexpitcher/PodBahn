@@ -3,9 +3,13 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 bash -n scripts/first-contact.sh
-if command -v python3 >/dev/null; then
-  python3 -B -m unittest discover -s scripts -p test_ipod_probe.py
-fi
+# Windows ships a python3 store stub that is on PATH but cannot run.
+for python_cmd in python3 python; do
+  if "$python_cmd" -c 'import sys; sys.exit(sys.version_info[0] != 3)' >/dev/null 2>&1; then
+    "$python_cmd" -B -m unittest discover -s scripts -p test_ipod_probe.py
+    break
+  fi
+done
 gradle_cmd=./gradlew
 # The wrapper properties are the single source of truth; Android Studio can update them.
 wrapper=gradle/wrapper/gradle-wrapper.properties
@@ -22,7 +26,9 @@ if [[ -z "$sdk" || ! -f "$sdk/platforms/android-35/android.jar" ]]; then
   exit 1
 fi
 signer="$sdk/build-tools/35.0.0/apksigner"
-[[ -x "$signer" ]] || { echo "Android build-tools 35.0.0 required" >&2; exit 1; }
+# The Windows SDK names it apksigner.bat.
+if [[ ! -x "$signer" && -f "$signer.bat" ]]; then signer="$signer.bat"; fi
+[[ -x "$signer" || "$signer" == *.bat ]] || { echo "Android build-tools 35.0.0 required" >&2; exit 1; }
 "$gradle_cmd" --no-daemon --stacktrace :app:testDebugUnitTest :app:lintDebug :app:assembleDebug :app:assembleDebugAndroidTest
 apk=app/build/outputs/apk/debug/app-debug.apk
 test -s "$apk"

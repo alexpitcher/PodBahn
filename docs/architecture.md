@@ -20,7 +20,7 @@ PodBahn acts as a USB host accessory. The iPod owns the queue, database and play
 2. **Select.** [BootSequence](../app/src/main/java/org/podbahn/app/BootSequence.java) is single-use. It opens an active interface directly or asks [ClassicPort](../app/src/main/java/org/podbahn/app/ClassicPort.java) for a guarded transition after confirmed ejection. A storage transition combined with audio adds a 25-second basic session. READY means a link opened. Authentication, metadata and audio still need their own evidence.
 3. **Claim.** [AndroidReports](../app/src/main/java/org/podbahn/app/AndroidReports.java) checks active configuration, refuses storage and requires one interrupt input on the selected active HID alternate. It claims without force. The report descriptor determines input and output sizes separately. Writes use HID SET_REPORT. Reads use a queued UsbRequest with a finite wait.
 4. **Identify.** [CarLink](../app/src/main/java/org/podbahn/app/CarLink.java) serialises transactions. Basic requests Simple and Display Remote and verifies the Simple Remote version. Extended control without audio or a provider uses legacy Identify. Audio uses multi-lingo identification and requests remote UI mode. A version reply establishes protocol availability only.
-5. **Release.** Detach, focus loss or a failed exchange ends the session. The app does not automatically reissue a command after a lost reply. Start with fresh discovery and read current state after reconnect.
+5. **Release.** Detach, focus loss or a failed exchange ends the session. A complete refusal of one Extended Interface command is not a failed exchange. The session stays open and the command is neither resent nor replaced. Five consecutive polls that cannot produce a snapshot end it. The app does not automatically reissue a command after a lost reply. Start with fresh discovery and read current state after reconnect.
 
 ## Frames and events
 
@@ -40,7 +40,7 @@ Identification has a four-second transaction budget. Normal requests share an ei
 
 ## Playback, database and artwork
 
-[PlayerSession](../app/src/main/java/org/podbahn/app/PlayerSession.java) reads the queue index before and after metadata to detect a track change. It retries a changing snapshot once. Queue indices belong to the current playing list.
+[PlayerSession](../app/src/main/java/org/podbahn/app/PlayerSession.java) reads the queue index before and after metadata to detect a track change. It retries a changing snapshot once, and a queue that is still moving is read again at the next poll. An index of `0xFFFFFFFF` means nothing is queued and produces an empty snapshot; this has not been observed on a physical device. Queue indices belong to the current playing list.
 
 [CarLibrary](../app/src/main/java/org/podbahn/app/CarLibrary.java) uses a separate device-side database selection. Reset the selection for top-level browsing. Count the category before selecting an entry or reading a page. Pages contain at most 64 ordered records. A database index cannot be passed directly to a queue jump.
 
