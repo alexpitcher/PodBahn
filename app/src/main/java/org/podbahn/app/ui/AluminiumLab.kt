@@ -146,7 +146,7 @@ fun AluminiumLab(exit:()->Unit) {
                                 Image(covers[i],null,Modifier.size(60.dp))
                                 Column(Modifier.weight(1f)) {
                                     Text(name,color=if(i==selected) Color.White else IndexInk,fontSize=20.sp,fontWeight=FontWeight.Medium)
-                                    Text(artists[i],color=if(i==selected) Color.White else Color.DarkGray,fontSize=15.sp)
+                                    Text(artists[i],color=if(i==selected) Color.White else IndexDetail,fontSize=15.sp)
                                 }
                                 Text("›",fontSize=30.sp,color=if(i==selected) Color.White else IndexInk)
                             }

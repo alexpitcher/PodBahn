@@ -96,7 +96,7 @@ private fun DevicesPanel(state: DiagnosticsState, onRefresh: () -> Unit, modifie
                     verticalAlignment = Alignment.CenterVertically) {
                     Column(Modifier.weight(1f)) {
                         Text(device.title, color = IndexInk, fontSize = 18.sp, fontWeight = FontWeight.Medium)
-                        Text(device.detail, color = Color.DarkGray, fontSize = 15.sp)
+                        Text(device.detail, color = IndexDetail, fontSize = 15.sp)
                     }
                     Chevron(Way.RIGHT, IndexDetail)
                 }

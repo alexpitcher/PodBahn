@@ -31,7 +31,6 @@ import androidx.compose.ui.platform.LocalInspectionMode
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
-import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
@@ -82,19 +81,19 @@ fun PlayerScreen(
         val wide = maxWidth >= 700.dp && maxWidth > maxHeight
         Column(Modifier.fillMaxSize()) {
             Column(Modifier.fillMaxWidth().background(BarMetal).seam().padding(horizontal = 10.dp)) {
+                val places: @Composable (Modifier) -> Unit = { each ->
+                    Segment("Now playing", "nav-now", !browsing, true, false, each) { browsing = false }
+                    Segment("Library", "nav-library", browsing, false, true, each) { browsing = true }
+                }
                 Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                     Brand("DEMO · NO AUDIO", Modifier.weight(1f))
-                    if (openLab != null) AluTab("Design lab", "lab", height = NavHeight, action = openLab)
-                    if (wide) {
-                        AluTab("Now playing", "nav-now", !browsing, height = NavHeight) { browsing = false }
-                        AluTab("Library", "nav-library", browsing, height = NavHeight) { browsing = true }
+                    if (wide) places(Modifier)
+                    Row(if (wide) Modifier.weight(1f) else Modifier, horizontalArrangement = Arrangement.End) {
+                        if (openLab != null) AluTab("Design lab", "lab", height = NavHeight, textSize = 15.sp, action = openLab)
+                        AluTab("USB", "diagnostics", height = NavHeight, textSize = 15.sp, action = onDiagnostics)
                     }
-                    AluTab(if (wide) "USB diagnostics" else "USB", "diagnostics", height = NavHeight, action = onDiagnostics)
                 }
-                if (!wide) Row(Modifier.fillMaxWidth()) {
-                    AluTab("Now playing", "nav-now", !browsing, Modifier.weight(1f), NavHeight) { browsing = false }
-                    AluTab("Library", "nav-library", browsing, Modifier.weight(1f), NavHeight) { browsing = true }
-                }
+                if (!wide) Row(Modifier.fillMaxWidth()) { places(Modifier.weight(1f)) }
             }
             if (browsing) {
                 LibraryPanel(state, BrowseMode.valueOf(mode), group, listState,
@@ -149,32 +148,32 @@ private fun Playback(state: PlayerUiState, onToggle: () -> Unit, onPrevious: () 
         val minHeight = if (scroll) maxHeight else 0.dp
         Column((if (scroll) Modifier.verticalScroll(rememberScrollState()) else Modifier)
             .fillMaxWidth().heightIn(min = minHeight),
-            horizontalAlignment = Alignment.CenterHorizontally,
-            verticalArrangement = if (scroll) Arrangement.SpaceBetween else Arrangement.spacedBy(16.dp)) {
-            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                Text(if (state.library.isEmpty()) "NOW PLAYING" else "NOW PLAYING · ${state.index + 1} / ${state.library.size}",
-                    color = Muted, fontSize = 14.sp, modifier = Modifier.weight(1f).testTag("track-position"))
-                Text(state.error ?: if (state.playing) "PLAYING (SIMULATED)" else "PAUSED",
-                    color = if (state.error != null) MaterialTheme.colorScheme.error else Muted,
-                    fontSize = 14.sp, modifier = Modifier.testTag("playback-state"))
+            verticalArrangement = if (scroll) Arrangement.SpaceBetween else Arrangement.spacedBy(20.dp)) {
+            Column(Modifier.fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                Row(Modifier.fillMaxWidth().padding(bottom = 12.dp), verticalAlignment = Alignment.CenterVertically,
+                    horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    Text(if (state.library.isEmpty()) "NOW PLAYING" else "NOW PLAYING · ${state.index + 1} / ${state.library.size}",
+                        color = Muted, fontSize = 13.sp, letterSpacing = 1.sp,
+                        modifier = Modifier.weight(1f).testTag("track-position"))
+                    Text(state.error ?: if (state.playing) "PLAYING (SIMULATED)" else "PAUSED",
+                        color = if (state.error != null) MaterialTheme.colorScheme.error else Muted,
+                        fontSize = 13.sp, letterSpacing = 1.sp, modifier = Modifier.testTag("playback-state"))
+                }
+                Text(state.title, fontSize = 44.sp, lineHeight = 50.sp, letterSpacing = (-0.8).sp, fontWeight = FontWeight.Bold,
+                    color = Ink, maxLines = 2, overflow = TextOverflow.Ellipsis, modifier = Modifier.testTag("track-title"))
+                Text(state.artist, color = Color(0xFFE0E1E3), fontSize = 24.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                Text(state.album, color = Muted, fontSize = 20.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
             }
-            Column(Modifier.fillMaxWidth(), horizontalAlignment = Alignment.CenterHorizontally,
-                verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            Text(state.artist, color = Muted, fontSize = 20.sp, fontWeight = FontWeight.Medium, maxLines = 1, overflow = TextOverflow.Ellipsis)
-            Text(state.title, fontSize = 36.sp, lineHeight = 42.sp, letterSpacing = (-0.4).sp, fontWeight = FontWeight.Bold,
-                color = Ink, maxLines = 2, overflow = TextOverflow.Ellipsis, textAlign = TextAlign.Center,
-                style = titleShadow(), modifier = Modifier.testTag("track-title"))
-            Text(state.album, color = Muted, fontSize = 20.sp, maxLines = 1, overflow = TextOverflow.Ellipsis)
+            Column(Modifier.fillMaxWidth()) {
+                val progress = if (state.durationMs > 0) (state.elapsedMs.toFloat() / state.durationMs).coerceIn(0f, 1f) else 0f
+                Groove(progress, Modifier.fillMaxWidth().progressSemantics(progress))
+                Row(Modifier.fillMaxWidth().padding(bottom = 16.dp), horizontalArrangement = Arrangement.SpaceBetween) {
+                    Text(formatTime(state.elapsedMs), color = Muted, fontSize = 15.sp)
+                    Text("−" + formatTime((state.durationMs / 1000 - state.elapsedMs / 1000).coerceAtLeast(0) * 1000),
+                        color = Muted, fontSize = 15.sp)
+                }
+                TransportPanel(state.playing, "previous", "toggle", "next", onPrevious, onToggle, onNext)
             }
-            val progress = if (state.durationMs > 0) (state.elapsedMs.toFloat() / state.durationMs).coerceIn(0f, 1f) else 0f
-            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                Text(formatTime(state.elapsedMs), color = Color.LightGray)
-                Groove(progress, Modifier.weight(1f).progressSemantics(progress))
-                Text("−" + formatTime((state.durationMs / 1000 - state.elapsedMs / 1000).coerceAtLeast(0) * 1000), color = Color.LightGray)
-            }
-            TransportPanel(state.playing, "previous", "toggle", "next", onPrevious, onToggle, onNext)
         }
     }
 }
@@ -225,6 +224,7 @@ private fun LibraryPanel(state: PlayerUiState, mode: BrowseMode, group: String?,
                 .verticalScroll(rememberScrollState()).padding(horizontal = 10.dp, vertical = 6.dp)) {
                 BrowseMode.entries.forEach { category(it, Modifier.fillMaxWidth()) }
             }
+            if (wide) Box(Modifier.width(1.dp).fillMaxHeight().background(IndexRule))
             Column(Modifier.weight(1f).fillMaxHeight()) {
                 if (group != null) {
                     Row(Modifier.fillMaxWidth().heightIn(min = NavHeight).background(BarMetal).seam().testTag("browse-back")
