@@ -83,3 +83,5 @@ python scripts/test_harness.py
 This needs Python 3 and a JDK 17 or newer (`JAVA_HOME` or `javac` on `PATH`). It uses a fake iPod and stub USB modules, installs nothing and touches no device. `scripts/mac/sources.txt` lists the Android-free classes the harness compiles.
 
 The harness depends on the guarded switch and `CarLink` changes in [#7](https://github.com/alexpitcher/PodBahn/pull/7). It does not depend on the interface changes in #8.
+
+Only the Classic (`05ac:1261`) can be switched. `PODBAHN_PID` selects another model for `read` and `basic`, which never change its configuration.
