@@ -11,6 +11,7 @@ PodBahn is a native Android USB accessory for legacy iPods. The goal is to plug 
 | What you have | What to do | What you can verify |
 |---|---|---|
 | Mac, iPod and cable | [First connection](docs/first-contact.md) | USB detection and advertised interfaces |
+| Mac and iPod, going further | [Mac testing](docs/mac-testing.md) | Emulator passthrough, or the protocol code run natively |
 | Android Studio and an emulator | [Build and run](docs/development.md) | Player behaviour, navigation and Android media controls |
 | Android USB host and iPod | [Direct USB guide](docs/car-usb.md) | Permission, active configuration and optional live remote commands |
 | A test result or error | [Acceptance and troubleshooting](docs/hardware-test.md) | The last successful step and what to report |
