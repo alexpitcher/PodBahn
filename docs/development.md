@@ -91,6 +91,10 @@ Keep generated APKs, screenshots and logs out of commits. Review these artifacts
 
 If a run fails, start with the earliest failed job. An SDK or runner setup failure says nothing about the USB protocol. For a JVM failure find the first failed assertion. For an emulator failure check the test summary and the last completed screenshot before reading logcat. The physical [CarHardwareTest](../app/src/androidTest/java/org/podbahn/app/CarHardwareTest.java) is deliberately excluded from these automated runs.
 
+## Audio stream lifecycle
+
+`PcmPump` copies samples and `PcmRoute` keeps at most one stream, both without Android types; `UsbPcm` supplies the `AudioRecord` and `AudioTrack` ends. `PcmTest` drives them with fake devices and a fake clock. No test here touches sound hardware, so the Android ends are only compiled.
+
 ## Transcript replay
 
 Fixtures in `app/src/test/resources/replay` pin the exact HID reports of a session, the device's answers and virtual time. The format is documented at the top of `Replay.java`. `ReplayTest` runs them on the JVM; this runs one alone, without Gradle:

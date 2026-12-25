@@ -8,6 +8,7 @@ bash -n scripts/mac-emulator.sh
 for python_cmd in python3 python; do
   if "$python_cmd" -c 'import sys; sys.exit(sys.version_info[0] != 3)' >/dev/null 2>&1; then
     "$python_cmd" -B -m unittest discover -s scripts -p test_ipod_probe.py
+    "$python_cmd" -B -m unittest discover -s scripts -p test_preflight.py
     # Compiles the protocol classes outside Android and runs them against a fake iPod.
     "$python_cmd" -B scripts/test_harness.py
     break

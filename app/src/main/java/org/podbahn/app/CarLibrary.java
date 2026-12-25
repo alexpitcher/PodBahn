@@ -44,6 +44,7 @@ final class CarLibrary {
 
     static final class Artwork implements CarLink.Collector {
         int format,width,height,stride,sequence,used;
+        int insetLeft,insetTop,insetRight,insetBottom;
         byte[] pixels;
         public boolean accept(byte[] frame) throws IOException {
             byte[] p=Iap.response(frame,0x10,sequence==0?19:3);
@@ -53,6 +54,10 @@ final class CarLibrary {
                 format=Iap.u(p[5]);
                 width=word(p,6);
                 height=word(p,8);
+                insetLeft=word(p,10);
+                insetTop=word(p,12);
+                insetRight=word(p,14);
+                insetBottom=word(p,16);
                 long row=Iap.number(p,18);
                 if (width<1 || width>2048 || height<1 || height>2048 || row<1 ||
                         row>8192 || row*height>4194304) throw new IOException("artwork size");
