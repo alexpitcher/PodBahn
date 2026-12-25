@@ -5,6 +5,8 @@ trap 'adb logcat -d -t 1500 > emulator-evidence/logcat.txt || true' EXIT
 adb install -r apk/app-debug.apk
 adb install -r apk/app-debug-androidTest.apk
 adb shell wm density 160
+# The one-off "Viewing full screen" bubble would cover the immersive screenshots.
+adb shell settings put secure immersive_mode_confirmations confirmed
 adb shell settings put system accelerometer_rotation 0
 adb shell settings put system user_rotation 0
 
