@@ -37,7 +37,7 @@ final class ClassicSwitch {
                 if (config.id!=target) continue;
                 if (h.cls==8) throw new IOException("storage in target");
                 for (Endpoint ep : h.endpoints) {
-                    if (ep.direction!=128 || ep.packet==0) continue;
+                    if (ep.direction!=128 || (ep.packet&2047)==0) continue;
                     if (h.id==hid && h.cls==3 && ep.type==3) input=true;
                     if (h.cls==1 && h.sub==2 && ep.type==1 && (ep.attributes&48)!=16) capture=true;
                 }
@@ -45,6 +45,10 @@ final class ClassicSwitch {
         }
         if (active<=0 || active==target || !disk || !found || !input || !capture)
             throw new IOException("unexpected source or target configuration");
+    }
+    /** A switch needs one unambiguous device. */
+    static void checkSole(int matches) throws IOException {
+        if (matches!=1) throw new IOException("need exactly one matching Apple device");
     }
     /** Android's volume states. Anything but cleanly gone counts as in use. */
     static void checkRemovableVolume(String state) throws IOException {

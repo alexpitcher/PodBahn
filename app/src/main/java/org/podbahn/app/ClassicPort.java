@@ -57,6 +57,10 @@ final class ClassicPort implements BootSequence.Port {
     public void switchAfterEject() throws IOException {
         check();
         if (device.getProductId()!=ClassicSwitch.PRODUCT || config<=0) throw new IOException("Classic only");
+        int matches=0;
+        for (UsbDevice d:manager.getDeviceList().values())
+            if (d.getVendorId()==0x05ac && d.getProductId()==ClassicSwitch.PRODUCT) matches++;
+        ClassicSwitch.checkSole(matches);
         UsbDeviceConnection usb=manager.openDevice(device);
         try {
             if (usb==null) throw new IOException("cannot inspect active mode");

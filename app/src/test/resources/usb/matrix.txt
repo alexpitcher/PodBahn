@@ -1,0 +1,164 @@
+# Synthetic USB layouts. Every one is hypothetical: none was read from a real device,
+# and none says which iPod models advertise what.
+#
+#   case NAME
+#   apple-devices N          devices with the same identity attached (default 1)
+#   active N                 active configuration, or unknown
+#   config N
+#   interface NUMBER ALT CLASS SUBCLASS
+#   endpoint ADDRESS ATTRIBUTES PACKET      address and attributes in hex
+#   expect config N TAGS     any of storage hid-in audio-in candidate, or -
+#   expect switch DECISION   allow N[,N] or refuse
+
+case hypothetical Classic, disk mode plus control and capture
+active 1
+config 1
+interface 0 0 8 6
+endpoint 81 02 512
+config 2
+interface 0 0 1 1
+interface 1 0 1 2
+interface 1 1 1 2
+endpoint 81 05 192
+interface 2 0 3 0
+endpoint 83 03 64
+expect config 1 storage
+expect config 2 hid-in audio-in candidate
+expect switch allow 2
+
+case storage only
+active 1
+config 1
+interface 0 0 8 6
+endpoint 81 02 512
+expect config 1 storage
+expect switch refuse
+
+case storage interface with no endpoints beside control and capture
+active 1
+config 1
+interface 0 0 8 6
+config 2
+interface 0 0 8 6
+interface 1 1 1 2
+endpoint 81 05 192
+interface 2 0 3 0
+endpoint 83 03 64
+expect config 1 storage
+expect config 2 storage hid-in audio-in candidate
+expect switch refuse
+
+case control only
+active 1
+config 1
+interface 0 0 8 6
+endpoint 81 02 512
+config 2
+interface 0 0 3 0
+endpoint 83 03 64
+expect config 1 storage
+expect config 2 hid-in
+expect switch refuse
+
+case control and capture split across configurations
+active 1
+config 1
+interface 0 0 8 6
+endpoint 81 02 512
+config 2
+interface 0 0 3 0
+endpoint 83 03 64
+config 3
+interface 0 1 1 2
+endpoint 81 05 192
+expect config 1 storage
+expect config 2 hid-in
+expect config 3 audio-in
+expect switch refuse
+
+case capture only on an alternate setting
+active 1
+config 1
+interface 0 0 8 6
+endpoint 81 02 512
+config 2
+interface 0 0 1 2
+interface 0 1 1 2
+endpoint 81 01 192
+interface 1 0 3 0
+endpoint 83 03 64
+expect config 2 hid-in audio-in candidate
+expect switch allow 2
+
+case feedback endpoint is not capture
+active 1
+config 1
+interface 0 0 8 6
+endpoint 81 02 512
+config 2
+interface 0 1 1 2
+endpoint 01 05 192
+endpoint 82 11 4
+interface 1 0 3 0
+endpoint 83 03 64
+expect config 2 hid-in
+expect switch refuse
+
+case endpoints with no payload
+active 1
+config 1
+interface 0 0 8 6
+endpoint 81 02 512
+config 2
+interface 0 1 1 2
+endpoint 81 05 6144
+interface 1 0 3 0
+endpoint 83 03 64
+expect config 2 hid-in
+expect switch refuse
+
+case two usable target configurations
+active 1
+config 1
+interface 0 0 8 6
+endpoint 81 02 512
+config 2
+interface 0 1 1 2
+endpoint 81 05 192
+interface 1 0 3 0
+endpoint 83 03 64
+config 3
+interface 0 1 1 2
+endpoint 81 05 192
+interface 1 0 3 0
+endpoint 83 03 64
+expect config 2 hid-in audio-in candidate
+expect config 3 hid-in audio-in candidate
+expect switch allow 2,3
+
+case unknown active mode
+active unknown
+config 1
+interface 0 0 8 6
+endpoint 81 02 512
+config 2
+interface 0 1 1 2
+endpoint 81 05 192
+interface 1 0 3 0
+endpoint 83 03 64
+expect config 2 hid-in audio-in candidate
+expect switch refuse
+
+case duplicate Apple devices
+apple-devices 2
+active 1
+config 1
+interface 0 0 8 6
+endpoint 81 02 512
+config 2
+interface 0 1 1 2
+endpoint 81 05 192
+interface 1 0 3 0
+endpoint 83 03 64
+expect config 2 hid-in audio-in candidate
+expect switch refuse

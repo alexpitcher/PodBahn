@@ -7,6 +7,7 @@ bash -n scripts/first-contact.sh
 for python_cmd in python3 python; do
   if "$python_cmd" -c 'import sys; sys.exit(sys.version_info[0] != 3)' >/dev/null 2>&1; then
     "$python_cmd" -B -m unittest discover -s scripts -p test_ipod_probe.py
+    "$python_cmd" -B -m unittest discover -s scripts -p test_usb_matrix.py
     break
   fi
 done

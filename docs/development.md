@@ -90,3 +90,13 @@ Keep generated APKs, screenshots and logs out of commits. Review these artifacts
 | `PodBahn-instrumentation` | Android test package, no standalone launcher |
 
 If a run fails, start with the earliest failed job. An SDK or runner setup failure says nothing about the USB protocol. For a JVM failure find the first failed assertion. For an emulator failure check the test summary and the last completed screenshot before reading logcat. The physical [CarHardwareTest](../app/src/androidTest/java/org/podbahn/app/CarHardwareTest.java) is deliberately excluded from these automated runs.
+
+## USB layout matrix
+
+`app/src/test/resources/usb/matrix.txt` holds hypothetical descriptor layouts with the expected decisions. The Python probe and the Java classes read the same file; this compares them and writes `build/usb-matrix.md`:
+
+```powershell
+python scripts/usb_matrix.py
+```
+
+A "candidate" is a layout that advertises control and capture. It does not permit a switch, which `ClassicSwitch` decides separately.

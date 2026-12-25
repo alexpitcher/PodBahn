@@ -5,8 +5,13 @@ final class CarUsbProfile {
     private boolean storage, hidIn, audioIn;
     private final StringBuilder routes = new StringBuilder();
 
-    void inspect(int number, int alt, int cls, int sub, int address, int attributes, int packet) {
+    /** Call for every interface, including one without endpoints. */
+    void seeInterface(int cls) {
         if (cls == 8) storage = true;
+    }
+
+    void inspect(int number, int alt, int cls, int sub, int address, int attributes, int packet) {
+        seeInterface(cls);
         if ((address & 128) == 0 || (address & 15) == 0 || (packet & 2047) == 0) return;
         int transfer = attributes & 3;
         if (cls == 3 && transfer == 3) {
