@@ -26,7 +26,6 @@ final class CarSource implements AutoCloseable {
         }
     };
     private boolean registered, closed, focused;
-    private volatile UsbPcm pcm;
     private volatile Exception failure;
     MediaSession.Token token() { return media.getSessionToken(); }
     Exception failure() { return failure; }
@@ -38,6 +37,10 @@ final class CarSource implements AutoCloseable {
         this.link=link;
         library=new CarLibrary(link);
         player=new PlayerSession(link);
+        audio=new PcmRoute(rate -> UsbPcm.open(this.context,input,output,rate),ex -> {
+            failure=ex;
+            worker.post(this::close);
+        },1200);
         manager=context.getSystemService(AudioManager.class);
         focus=new AudioFocusRequest.Builder(AudioManager.AUDIOFOCUS_GAIN)
             .setAudioAttributes(UsbPcm.attributes())
@@ -118,7 +121,7 @@ final class CarSource implements AutoCloseable {
         return s;
     }
     void route(AudioDeviceInfo input,AudioDeviceInfo output,float gain) throws IOException {
-        if (!worker.getLooper().isCurrentThread() || !focused || pcm!=null)
+        if (!worker.getLooper().isCurrentThread() || !focused || audio.active())
             throw new IOException("audio not negotiated or busy");
         this.input=input;
         this.output=output;
@@ -127,41 +130,12 @@ final class CarSource implements AutoCloseable {
     }
     private AudioDeviceInfo input,output;
     private float gain;
-    private int runningRate;
-    private Thread audioThread;
+    private final PcmRoute audio;
     private void updateRoute() throws IOException {
-        int rate=link.effectiveRate();
-        if (!focused || closed || input==null || rate==0 || rate==runningRate) return;
-        if (pcm!=null) {
-            pcm.stop();
-            try { audioThread.join(1200); }
-            catch (InterruptedException ex) {
-                Thread.currentThread().interrupt();
-                throw new IOException("audio restart interrupted",ex);
-            }
-            if (audioThread.isAlive()) throw new IOException("previous route still open");
-        }
-        UsbPcm stream=new UsbPcm(context,input,output,rate);
-        runningRate=rate;
-        pcm=stream;
-        audioThread=new Thread(() -> {
-            try (UsbPcm owned=stream) {
-                owned.setGain(gain);
-                owned.pump();
-            } catch (RuntimeException | IOException ex) {
-                failure=ex;
-                worker.post(this::close);
-            }
-        },"PodBahn PCM");
-        audioThread.start();
+        if (focused && !closed && input!=null) audio.apply(link.effectiveRate(),gain);
     }
-    boolean receivedPcm() {
-        UsbPcm current=pcm;
-        return current!=null && current.received;
-    }
-    private void stopAudio() {
-        if (pcm!=null) pcm.stop();
-    }
+    boolean receivedPcm() { return audio.received(); }
+    private void stopAudio() { audio.stop(); }
     public void close() {
         stopAudio();
         if (!worker.getLooper().isCurrentThread()) { worker.post(this::close); return; }
