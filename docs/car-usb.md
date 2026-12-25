@@ -39,3 +39,38 @@ Run the parser tests with `python3 -m unittest discover -s scripts -p test_ipod_
 [Host implementation research](https://github.com/RaduTek/pyPodControl) describes iUI, HID and
 Digital Audio 0x0A. [Android USB audio](https://source.android.com/docs/core/audio/usb) depends
 on host kernel and audio policy. Neither establishes E39X7A support. No third-party source copied.
+
+## Active-interface Android check (optional, sends commands)
+
+The app still opens in read-only diagnostics. Normal CI runs CarMediaTest with an in-process peer.
+CarHardwareTest only runs with an explicit instrumentation argument. It does not switch USB
+configurations. Stop at the report if the active configuration has storage, the HID interface
+is unidentified or permission is missing. Do not try random Apple peripherals or interface IDs.
+
+For an identified iPod on a parked test system, install matching debug and test APKs
+(`./gradlew :app:installDebug :app:installDebugAndroidTest`). Grant the iPod USB permission
+in diagnostics, wait for inspection to finish, and take the numeric values from that report.
+Use the four-digit hexadecimal product ID and decimal active configuration value and HID
+interface number. This will send legacy Identify and version queries, read current metadata
+and hold a media session for ten seconds. It can change the iPod's remote-control mode.
+Android may publish current track details to other media clients. Do not share raw logs.
+
+```sh
+adb shell am instrument -w -r \
+  -e class org.podbahn.app.CarHardwareTest \
+  -e podbahn active-hid -e product "$PRODUCT" -e config "$CONFIG" -e iface "$IFACE" \
+  org.podbahn.app.test/androidx.test.runner.AndroidJUnitRunner
+```
+
+* Add `-e browse yes` for a first page of up to three albums in the current selection.
+* Only after verifying USB input routing, a separate muted experiment accepts
+  `-e rate 44100 -e inputId "$INPUT_ID"` (or 48000). INPUT_ID is the Android AudioDeviceInfo
+  port ID, **not** the USB interface number. Requires Android recording permission already
+  granted to the debug app. The test refuses multiple USB inputs. Never grant this on an
+  untrusted system. It advertises a single rate, waits for the iPod's audio attributes and
+  checks Android routing. It does not certify audible output. No samples are saved.
+* Disconnect ends the session. For a new attachment repeat discovery and explicitly reselect.
+  There is no auto-attach, stored pairing or blind resume. A real authentication request ends
+  the experiment. No Apple credential or authentication hardware is included.
+* Raw artwork uses an ordered, bounded pixel buffer. No format conversion, cache or UI binding
+  is included. Media commands are tested through Android's framework, not a BMW bus adapter.

@@ -9,10 +9,10 @@ Perform tests parked, ignition safely managed. Start with stock firmware and ori
 | P0 | APK launches, no device and attached/detached states work | not run |
 | P1 | permission and config/interface/endpoint report; active config and active HID alternate + input/output/feature report lengths where readable; denial and disconnect handled | not run |
 | P2 | safe iUI configuration selection after eject, no disk writes | not implemented |
-| P3 | iAP identification and negotiated capabilities | not implemented |
-| P4 | genuine remote metadata/control and authentication outcome | not implemented |
-| P5 | digital PCM audio through speakers, sample rate, focus, interruption | not implemented |
-| P6 | ignition, cold start, reconnect, steering wheel controls, no regressions | not implemented |
+| P3 | iAP identification and negotiated capabilities | partial backend, [hardware test](car-usb.md) not run |
+| P4 | genuine remote metadata/control and authentication outcome | partial backend, [hardware test](car-usb.md) not run |
+| P5 | digital PCM audio through speakers, sample rate, focus, interruption | partial backend, [hardware test](car-usb.md) not run |
+| P6 | ignition, cold start, reconnect, steering wheel controls, no regressions | partial backend, [hardware test](car-usb.md) not run |
 
 Record model, OS build/version, device generation, firmware version, gate, expected/observed result and redacted diagnostic output. Do not log serials, music names, raw certificate/key material, private paths or photos of vehicle identifiers. Emulator tests cannot satisfy USB or audio hardware gates.
 

@@ -124,4 +124,25 @@ public class CarLinkTest {
             }
         }
     }
+
+    @Test public void wrongRateEndsSessionBeforeCapture() throws IOException {
+        add(0,2,0,19);
+        add(0,2,0,5);
+        add(10,4,0,0,187,128);
+        assertThrows(IOException.class,()->link.identify(44100));
+        assertTrue(closed);
+        assertEquals(0,link.rate());
+    }
+    @Test public void oversizedArtworkIsRejectedBeforeAllocation() {
+        CarLibrary.Artwork art=new CarLibrary.Artwork();
+        byte[] descriptor=Iap.frame(4,0,17,0,0,2,0,2,0,1,0,0,0,0,0,2,0,1,255,255,255,255);
+        assertThrows(IOException.class,()->art.accept(descriptor));
+        assertNull(art.pixels);
+    }
+    @Test public void invalidPageDoesNotTouchDevice() {
+        CarLibrary db=new CarLibrary(link);
+        assertThrows(IllegalArgumentException.class,()->db.page(CarLibrary.Category.ARTIST,-1,2));
+        assertThrows(IllegalArgumentException.class,()->db.page(CarLibrary.Category.TRACK,0,65));
+        assertTrue(sent.isEmpty());
+    }
 }

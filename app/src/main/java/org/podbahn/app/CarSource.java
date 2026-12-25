@@ -43,11 +43,14 @@ final class CarSource implements AutoCloseable {
             .setAudioAttributes(UsbPcm.attributes())
             .setOnAudioFocusChangeListener(change -> {
                 if (change<0) {
+                    // Silence immediately even if the worker is waiting for a USB reply.
                     stopAudio();
-                    runCommand(11);
-                    close();
+                    worker.postAtFrontOfQueue(() -> {
+                        runCommand(11);
+                        close();
+                    });
                 }
-            },worker).build();
+            },new Handler(android.os.Looper.getMainLooper())).build();
         media=new MediaSession(context,"PodBahn USB");
         media.setCallback(new MediaSession.Callback() {
             @Override public void onPlay() { runCommand(10); }
@@ -62,7 +65,7 @@ final class CarSource implements AutoCloseable {
             throw new IllegalStateException("select once on source worker");
         try {
             if (device!=null) ContextCompat.registerReceiver(context,detach,new IntentFilter(UsbManager.ACTION_USB_DEVICE_DETACHED),
-                null,worker,ContextCompat.RECEIVER_NOT_EXPORTED);
+                null,new Handler(android.os.Looper.getMainLooper()),ContextCompat.RECEIVER_NOT_EXPORTED);
             registered=true;
             link.identify(requestedRate);
             PlayerSession.Snapshot initial=refresh();

@@ -4,7 +4,7 @@
 
 Native legacy iPod accessory integration for Android head units. The physical iPod owns playback and its library; PodBahn is the accessory, not a USB-drive music player.
 
-**Current status: diagnostic + offline player preview.** Enumerates USB descriptors, reads the active configuration and available HID report layouts, and exports a redacted report. A transport-neutral iAP1 command codec and session drive a synthetic demo device (no audio). Real USB HID transport, authentication, audio routing and device compatibility still require validation.
+**Current status: diagnostics, offline player and opt-in car backend tests.** See [car USB testing](docs/car-usb.md) for the separate instrumentation path. Enumerates USB descriptors, reads the active configuration and available HID report layouts, and exports a redacted report. A transport-neutral iAP1 command codec and session drive a synthetic demo device (no audio). Real USB HID transport, authentication, audio routing and device compatibility still require validation.
 
 ## Build
 
