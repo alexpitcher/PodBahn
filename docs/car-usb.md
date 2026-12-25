@@ -10,9 +10,7 @@ Never toggle blindly on attach, silently substitute demo tracks or read the disk
 In the project root, with Python 3 and the iPod initially disconnected:
 
 ```sh
-python3 -m venv /tmp/podbahn-usb
-/tmp/podbahn-usb/bin/python -m pip install pyusb==1.3.1 libusb-package==1.0.30.1
-/tmp/podbahn-usb/bin/python scripts/ipod_probe.py
+bash scripts/first-contact.sh
 ```
 
 Follow both prompts. If already attached use `--now` (includes other Apple USB hardware).
@@ -43,8 +41,7 @@ on host kernel and audio policy. Neither establishes E39X7A support. No third-pa
 ## Active-interface Android check (optional, sends commands)
 
 The app still opens in read-only diagnostics. Normal CI runs CarMediaTest with an in-process peer.
-CarHardwareTest only runs with an explicit instrumentation argument. It does not switch USB
-configurations. Stop at the report if the active configuration has storage, the HID interface
+CarHardwareTest only runs with an explicit instrumentation argument. By default it does not switch USB configurations. Stop at the report if the active configuration has storage, the HID interface
 is unidentified or permission is missing. Do not try random Apple peripherals or interface IDs.
 
 For an identified iPod on a parked test system, install matching debug and test APKs
@@ -67,10 +64,37 @@ adb shell am instrument -w -r \
   `-e rate 44100 -e inputId "$INPUT_ID"` (or 48000). INPUT_ID is the Android AudioDeviceInfo
   port ID, **not** the USB interface number. Requires Android recording permission already
   granted to the debug app. The test refuses multiple USB inputs. Never grant this on an
-  untrusted system. It advertises a single rate, waits for the iPod's audio attributes and
+  untrusted system. By default it advertises a single rate, waits for the iPod's audio attributes and
   checks Android routing. It does not certify audible output. No samples are saved.
 * Disconnect ends the session. For a new attachment repeat discovery and explicitly reselect.
   There is no auto-attach, stored pairing or blind resume. A real authentication request ends
   the experiment. No Apple credential or authentication hardware is included.
 * Raw artwork uses an ordered, bounded pixel buffer. No format conversion, cache or UI binding
   is included. Media commands are tested through Android's framework, not a BMW bus adapter.
+
+## Direct USB test options
+
+The Mac helper creates an isolated cached Python environment and saves the redacted descriptor
+report under the user cache. It never requests an Android mode switch.
+
+The following flags belong to the Android instrumentation command above. Add each before
+the test runner name. Choose one remote profile per connection.
+
+* `-e profile basic` identifies Simple and Display Remote and checks the Simple Remote version.
+  An optional `-e power yes` queries power. `-e next yes` explicitly sends one next-track
+  press and release. Neither is sent by default. Do not combine basic with audio.
+* The default profile uses Extended Interface. For a muted audio test, add `-e dualRate yes`
+  only when both 44100 and 48000 are supported. The requested rate is provisional after
+  the capabilities query until a track announces its actual rate. On changes the previous
+  stream must stop before reopening. A test with no transferred samples fails.
+* Only for a verified Classic (05ac:1261) connected directly to Android, after a successful
+  safe eject and confirmation that the disk is no longer mounted, `-e storage ejected`
+  explicitly requests a switch from storage to the reported non-storage HID + USB capture
+  configuration. Pass its target config and HID interface. Do not use this flag if unsure,
+  on Mac USB passthrough, or if any other host can still access storage. Android checks
+  visible removable volumes but cannot verify other hosts. No drivers are forcibly detached.
+  If Android refuses the switch or the device re-enumerates, rediscover before continuing.
+  Audio startup on this path holds a separate control-only connection for 25 seconds,
+  an experimental compatibility delay based on [ipod-auth-control](https://github.com/matteosandrin/ipod-auth-control).
+* AccessoryAuth is a session provider boundary only. No licensed hardware provider is installed.
+  Real authentication requests stop the standard test. Diagnostics remain read-only.

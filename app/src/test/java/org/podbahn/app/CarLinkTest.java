@@ -145,4 +145,78 @@ public class CarLinkTest {
         assertThrows(IllegalArgumentException.class,()->db.page(CarLibrary.Category.TRACK,0,65));
         assertTrue(sent.isEmpty());
     }
+
+    @Test public void simplePressReleaseAndDisplayPower() throws IOException {
+        add(0,2,0,19);
+        add(0,16,2,1,0);
+        link.identifyBasic();
+        link.press(CarLink.Key.NEXT);
+        assertArrayEquals(new byte[]{2,0,8},sent.get(2));
+        assertArrayEquals(new byte[]{2,0,0},sent.get(3));
+        add(3,27,1,80);
+        assertEquals(336,link.powerStatus());
+        assertThrows(IOException.class,()->link.exchange(Iap.command(Iap.STATUS)));
+    }
+    @Test public void fallbackThenRateChange() throws IOException {
+        link.configure(null,true);
+        add(0,2,0,19);
+        add(10,2);
+        add(0,2,0,5);
+        add(0,16,4,1,9);
+        link.identify(44100);
+        assertEquals(0,link.rate());
+        assertEquals(44100,link.effectiveRate());
+        add(10,4,0,0,187,128);
+        add(4,0,31,0,0,0,0);
+        link.exchange(Iap.command(Iap.POSITION));
+        assertEquals(48000,link.effectiveRate());
+        add(10,4,0,0,172,68);
+        add(4,0,31,0,0,0,1);
+        link.exchange(Iap.command(Iap.POSITION));
+        assertEquals(44100,link.effectiveRate());
+    }
+    @Test public void providerFailureClosesProviderAndLink() {
+        boolean[] released={false};
+        link.configure(new AccessoryAuth() {
+            public int deviceId(){return 1;}
+            public byte[] respond(byte[] p,int ms) throws IOException {
+                assertTrue(ms>0);
+                throw new IOException("hardware absent");
+            }
+            public void close(){released[0]=true;}
+        },false);
+        add(0,2,0,19);
+        add(0,20);
+        assertThrows(IOException.class,()->link.identify(44100));
+        assertFalse(link.authenticated());
+        assertTrue(closed && released[0]);
+        assertEquals(1,sent.size());
+    }
+    @Test public void unsolicitedAuthSuccessRejected() {
+        add(0,25,0);
+        assertThrows(IOException.class,link::identify);
+        assertFalse(link.authenticated());
+    }
+    @Test public void diskWarmupDisconnectDoesNotRetry() throws IOException {
+        List<String> events=new ArrayList<>();
+        BootSequence.Port port=new BootSequence.Port(){
+            public void switchAfterEject(){events.add("switch");}
+            public CarLink open(){
+                events.add("open");
+                if (closed) throw new IllegalStateException("disconnected");
+                return link;
+            }
+            public void settle(long ms){events.add("wait "+ms);}
+        };
+        assertThrows(IOException.class,()->new BootSequence().connect(port,true,false,true));
+        assertTrue(events.isEmpty());
+        add(0,2,0,19);
+        add(0,16,2,1,0);
+        BootSequence boot=new BootSequence();
+        assertThrows(IllegalStateException.class,()->boot.connect(port,true,true,true));
+        assertEquals(BootSequence.Stage.FAILED,boot.stage);
+        assertTrue(closed);
+        assertEquals(Arrays.asList("switch","open","wait 25000","open"),events);
+        assertThrows(IOException.class,()->boot.connect(port,true,true,true));
+    }
 }

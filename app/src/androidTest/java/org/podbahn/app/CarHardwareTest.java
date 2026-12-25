@@ -1,6 +1,7 @@
 package org.podbahn.app;
 
 import android.content.Context;
+import java.io.IOException;
 import android.hardware.usb.*;
 import android.media.*;
 import android.os.*;
@@ -20,6 +21,8 @@ public class CarHardwareTest {
         int config=Integer.parseInt(args.getString("config",""));
         int iface=Integer.parseInt(args.getString("iface",""));
         int rate=Integer.parseInt(args.getString("rate","0"));
+        if ("basic".equals(args.getString("profile")) && rate!=0)
+            throw new IllegalArgumentException("basic profile is control only");
         Context context=InstrumentationRegistry.getInstrumentation().getTargetContext();
         UsbManager usb=context.getSystemService(UsbManager.class);
         UsbDevice selected=null;
@@ -35,7 +38,19 @@ public class CarHardwareTest {
             thread.start();
             Handler worker=new Handler(thread.getLooper());
             FutureTask<CarSource> task=new FutureTask<>(()->{
-                CarLink link=AndroidReports.open(usb,device,config,iface);
+                boolean ejected="ejected".equals(args.getString("storage"));
+                CarLink link=new BootSequence().connect(new ClassicPort(context,device,config,iface),
+                    ejected,ejected,rate!=0);
+                link.configure(null,"yes".equals(args.getString("dualRate")));
+                if ("basic".equals(args.getString("profile"))) {
+                    try (CarLink basic=link) {
+                        basic.identifyBasic();
+                        android.util.Log.i("PodBahnTest","Simple Remote version confirmed");
+                        if ("yes".equals(args.getString("power"))) basic.powerStatus();
+                        if ("yes".equals(args.getString("next"))) basic.press(CarLink.Key.NEXT);
+                    }
+                    return null;
+                }
                 CarSource source=null;
                 try {
                     source=new CarSource(context,worker,device,link);
@@ -68,11 +83,13 @@ public class CarHardwareTest {
             try {
                 worker.post(task);
                 CarSource source=task.get(90,TimeUnit.SECONDS);
+                if (source==null) return;
                 Thread.sleep(10000);
                 if (source.failure()!=null) throw source.failure();
+                if (rate!=0 && !source.receivedPcm()) throw new IOException("no USB PCM received");
             } finally {
                 worker.post(()->{
-                    try { task.get().close(); }
+                    try { CarSource source=task.get(); if (source!=null) source.close(); }
                     catch (Exception ignored) { /* setup error propagated to instrumentation */ }
                     finally { thread.quitSafely(); }
                 });

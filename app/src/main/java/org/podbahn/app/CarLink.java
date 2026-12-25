@@ -21,13 +21,34 @@ final class CarLink implements PlayerSession.Transport, Closeable {
     private boolean dirty;
     private int audioRate;
     private int advertised;
+    private boolean dualRate, basic;
+    private AccessoryAuth provider;
+    private boolean released;
+    private int authMessages;
+    private boolean authenticated;
+    synchronized boolean authenticated() { return authenticated; }
+    synchronized void configure(AccessoryAuth provider, boolean dualRate) {
+        if (state!=State.NEW) throw new IllegalStateException("already started");
+        this.provider=provider;
+        this.dualRate=dualRate;
+    }
+    synchronized int effectiveRate() {
+        // A paused device may resume without repeating attributes. Use only a rate
+        // already offered in this session, and only after the caps query.
+        return audioRate!=0 ? audioRate : capsSent ? advertised : 0;
+    }
+    private boolean capsSent;
     synchronized int rate() { return audioRate; }
     private void audio(byte[] p,long end) throws IOException {
         if (advertised==0) throw new IOException("unexpected audio negotiation");
         if (p.length==2 && p[1]==2) {
-            send(Iap.frame(10,3,0,0,advertised>>>8,advertised&255),end);
-        } else if (p.length>=6 && p[1]==4 && Iap.number(p,2)==advertised) {
-            audioRate=advertised;
+            int other=advertised==44100?48000:44100;
+            send(dualRate ? Iap.frame(10,3,0,0,advertised>>>8,advertised&255,0,0,other>>>8,other&255)
+                          : Iap.frame(10,3,0,0,advertised>>>8,advertised&255),end);
+            capsSent=true;
+        } else if (p.length>=6 && p[1]==4 && (Iap.number(p,2)==advertised ||
+                (dualRate && (Iap.number(p,2)==44100 || Iap.number(p,2)==48000)))) {
+            audioRate=(int)Iap.number(p,2);
             send(Iap.frame(10,0,0,4),end);
         } else throw new IOException("unsupported audio event or sample rate");
     }
@@ -66,7 +87,10 @@ final class CarLink implements PlayerSession.Transport, Closeable {
         throw new IOException("too many reports");
     }
     int identify() throws IOException { return identify(0); }
-    synchronized int identify(int rate) throws IOException {
+    int identify(int rate) throws IOException { return begin(rate,false); }
+    int identifyBasic() throws IOException { return begin(0,true); }
+
+    private synchronized int begin(int rate,boolean simple) throws IOException {
         if (rate!=0 && rate!=44100 && rate!=48000) throw new IllegalArgumentException("rate");
         if (state != State.NEW) throw new IOException("already identified");
         state = State.IDENTIFYING;
@@ -74,20 +98,29 @@ final class CarLink implements PlayerSession.Transport, Closeable {
             long end = System.nanoTime() + TimeUnit.SECONDS.toNanos(4);
             // Legacy Identify has no mandatory ACK. Verify the extended lingo separately.
             advertised=rate;
-            if (rate==0) send(Iap.mode(true),end);
+            basic=simple;
+            if (!simple && rate==0 && provider==null) send(Iap.mode(true),end);
             else {
-                // General, extended interface and digital audio. No certificate or device identity.
-                send(Iap.frame(0,19,0,0,4,17,0,0,0,0,0,0,0,0),end);
+                int id=provider==null?0:provider.deviceId();
+                int mask=simple?13:17;
+                send(Iap.frame(0,19,0,0,rate==0?0:4,mask,0,0,0,provider==null?0:1,
+                    id>>>24,id>>>16&255,id>>>8&255,id&255),end);
                 generalAck(19,end);
-                send(Iap.frame(0,5),end);
-                generalAck(5,end);
+                if (provider!=null && !authenticated) {
+                    collect(end, f -> { throw new IOException("authentication incomplete"); },true);
+                }
+                if (!simple) {
+                    send(Iap.frame(0,5),end);
+                    generalAck(5,end);
+                }
             }
-            send(Iap.frame(0,15,4),end);
+            int lingo=simple?2:4;
+            send(Iap.frame(0,15,lingo),end);
             collect(end, frame -> {
                 byte[] p = Iap.payload(frame);
                 if (p.length == 4 && p[0]==0 && p[1]==2 && p[2]==0 && p[3]==1) return false;
-                if (p.length!=5 || p[0]!=0 || p[1]!=16 || p[2]!=4 || p[3]==0)
-                    throw new IOException("no extended interface version");
+                if (p.length!=5 || p[0]!=0 || p[1]!=16 || p[2]!=lingo || p[3]==0)
+                    throw new IOException("no requested lingo version");
                 version = Iap.u(p[3])*256 + Iap.u(p[4]);
                 return true;
             });
@@ -103,13 +136,42 @@ final class CarLink implements PlayerSession.Transport, Closeable {
             return true;
         });
     }
-    private void collect(long end, Collector sink) throws IOException {
+    private boolean auth(byte[] p,long end) throws IOException {
+        if (p.length<2 || p[0]!=0) return false;
+        int cmd=Iap.u(p[1]);
+        if (cmd!=20 && cmd!=22 && cmd!=23 && cmd!=25) return false;
+        if (provider==null) {
+            state=State.AUTH_REQUIRED;
+            throw new IOException("accessory authentication requested");
+        }
+        if (authenticated || ++authMessages>64) throw new IOException("unexpected authentication traffic");
+        if (cmd==22 || cmd==25) {
+            if (p.length<3 || p[2]!=0) throw new IOException("authentication rejected");
+            if (cmd==25) {
+                if (!signatureSent) throw new IOException("unsolicited authentication status");
+                authenticated=true;
+            }
+        }
+        byte[] response=provider.respond(p.clone(),remaining(end));
+        if (response!=null) {
+            byte[] body=Iap.payload(response);
+            int expected=cmd==23?24:21;
+            if (cmd==25 || body.length<3 || body[0]!=0 || body[1]!=expected)
+                throw new IOException("invalid provider response");
+            send(response,end);
+            if (cmd==23) signatureSent=true;
+        } else if (cmd==20 || cmd==23) throw new IOException("missing provider response");
+        return true;
+    }
+    private boolean signatureSent;
+    private void collect(long end, Collector sink) throws IOException { collect(end,sink,false); }
+    private void collect(long end, Collector sink,boolean waitingAuth) throws IOException {
         for (int n=0; n<8192; n++) {
             byte[] frame = receive(end);
             byte[] p = Iap.payload(frame);
-            if (p.length>=2 && p[0]==0 && (p[1]==20 || p[1]==23)) {
-                state = State.AUTH_REQUIRED;
-                throw new IOException("accessory authentication requested");
+            if (auth(p,end)) {
+                if (waitingAuth && authenticated) return;
+                continue;
             }
             if (p[0]==10) { audio(p,end); continue; }
             if (p.length>=4 && p[0]==4 && p[1]==0 && p[2]==39) {
@@ -128,9 +190,33 @@ final class CarLink implements PlayerSession.Transport, Closeable {
             collect(end,sink);
         } catch (IOException | RuntimeException ex) { throw fail(ex); }
     }
+    enum Key {
+        PLAY_PAUSE(1), NEXT(8), PREVIOUS(16);
+        final int mask;
+        Key(int mask) { this.mask=mask; }
+    }
+    synchronized void press(Key key) throws IOException {
+        if (state!=State.REMOTE || !basic) throw new IOException("simple remote not selected");
+        long end=System.nanoTime()+TimeUnit.SECONDS.toNanos(2);
+        try {
+            send(Iap.frame(2,0,key.mask),end);
+            send(Iap.frame(2,0,0),end);
+        } catch (IOException | RuntimeException e) { throw fail(e); }
+    }
+    synchronized int powerStatus() throws IOException {
+        if (!basic) throw new IOException("display remote not selected");
+        int[] status=new int[1];
+        request(Iap.frame(3,26),f -> {
+            byte[] p=Iap.payload(f);
+            if (p.length!=4 || p[0]!=3 || p[1]!=27) throw new IOException("display remote power unavailable");
+            status[0]=CarLibrary.word(p,2);
+            return true;
+        });
+        return status[0];
+    }
     public byte[] exchange(byte[] frame) throws IOException {
         byte[] q=Iap.payload(frame);
-        if (q.length<3 || q[0]!=4 || q[1]!=0) throw new IOException("expected extended command");
+        if (basic || q.length<3 || q[0]!=4 || q[1]!=0) throw new IOException("expected extended command");
         int cmd=Iap.u(q[2]);
         byte[][] reply=new byte[1][];
         request(frame, f -> {
@@ -147,6 +233,8 @@ final class CarLink implements PlayerSession.Transport, Closeable {
     }
     public synchronized void close() throws IOException {
         if (state!=State.AUTH_REQUIRED) state=State.CLOSED;
-        io.close();
+        if (released) return;
+        released=true;
+        try { io.close(); } finally { if (provider!=null) provider.close(); }
     }
 }

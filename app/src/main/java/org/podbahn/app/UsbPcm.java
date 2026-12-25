@@ -13,6 +13,7 @@ final class UsbPcm implements AutoCloseable {
     private final int inputId;
     private final short[] block = new short[2048];
     private volatile boolean stopped;
+    volatile boolean received;
     private volatile float gain; // Starts silent, even for full-scale USB PCM.
 
     UsbPcm(Context context, AudioDeviceInfo input, AudioDeviceInfo output, int rate) throws IOException {
@@ -62,16 +63,19 @@ final class UsbPcm implements AutoCloseable {
         if (source.getRecordingState()!=AudioRecord.RECORDSTATE_RECORDING) throw new IOException("record failed");
         while (!stopped) {
             verify();
-            int count=source.read(block,0,block.length,AudioRecord.READ_BLOCKING);
-            if (count<=0 || count%2!=0) throw new IOException("capture failed");
+            int count=source.read(block,0,block.length,AudioRecord.READ_NON_BLOCKING);
+            if (count==0) { android.os.SystemClock.sleep(5); continue; }
+            if (count<0 || count%2!=0) throw new IOException("capture failed");
             verify();
             if (stopped) return;
             float level=gain;
             for (int i=0;i<count;i++) block[i]=(short)(block[i]*level);
             for (int offset=0;offset<count && !stopped;) {
-                int n=sink.write(block,offset,count-offset,AudioTrack.WRITE_BLOCKING);
-                if (n<=0) throw new IOException("output failed");
+                int n=sink.write(block,offset,count-offset,AudioTrack.WRITE_NON_BLOCKING);
+                if (n==0) { android.os.SystemClock.sleep(5); continue; }
+                if (n<0) throw new IOException("output failed");
                 offset+=n;
+                received=true;
             }
         }
     }

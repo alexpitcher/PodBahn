@@ -2,6 +2,7 @@
 # Shared build gate for hosted Actions, dedicated runners, Jenkins and local developers.
 set -euo pipefail
 cd "$(dirname "$0")/.."
+bash -n scripts/first-contact.sh
 if command -v python3 >/dev/null; then
   python3 -B -m unittest discover -s scripts -p test_ipod_probe.py
 fi
