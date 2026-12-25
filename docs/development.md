@@ -1,0 +1,84 @@
+# Build, run and review PodBahn
+
+[Home](../README.md) · [Architecture](architecture.md) · [Hardware tests](car-usb.md)
+
+## Open the project
+
+1. In Android Studio open the repository root containing `settings.gradle`, `gradlew` and `app`. Pull updates before starting a test. Record `git rev-parse --short HEAD`.
+2. Use JDK 17 for Gradle to match CI. In SDK Manager install Android SDK Platform 35, build-tools 35.0.0 and platform-tools. For local emulation also install Android Emulator and an API 34 system image appropriate for your Mac or PC.
+3. Sync Gradle. Select the **app** run configuration and a running virtual device. The project builds against API 35 and supports API 26 and later.
+4. For the head unit layout use a landscape tablet profile approximating 1024 × 600 at 160 dpi. The profile can reproduce screen geometry. It cannot emulate the Eonon USB stack, firmware or steering wheel electronics.
+5. Run the app. Start in diagnostics, then open **Player preview**. Exercise next, pause, library navigation and track selection. Open **Design lab** for the swipeable sleeves, album index and player. Tap the centre sleeve to open the index.
+
+### Edit the Compose UI
+
+The source lives in [the UI package](../app/src/main/java/org/podbahn/app/ui/). In Android Studio press Shift twice and search by filename.
+
+| File | Purpose |
+|---|---|
+| `PlayerScreen.kt` | Player, library and Compose previews |
+| `AluminiumLab.kt` | Cover Flow, album index and player prototypes |
+| `DiagnosticsScreen.kt` | Device inspection screen |
+| `PodBahnTheme.kt` | Shared visual styling |
+
+For a file containing previews, use **Split** or **Design** and rebuild if prompted. Interactive Preview uses preview data. The running player uses the simulated transport. Neither verifies physical hardware.
+
+## Command-line build
+
+On macOS, substitute the SDK path shown in Android Studio if yours differs.
+
+```bash
+export ANDROID_HOME="$HOME/Library/Android/sdk"
+export PATH="$ANDROID_HOME/platform-tools:$PATH"
+java -version
+adb version
+bash scripts/verify.sh
+```
+
+[verify.sh](../scripts/verify.sh) checks the first-contact launcher syntax, runs Python tests when Python 3 is available, checks the pinned Gradle distribution and SDK tools, runs JVM tests and lint, builds both APKs, verifies the debug APK signature and writes its SHA-256 checksum. It does not launch an emulator.
+
+For faster feedback while developing, use one of these commands.
+
+```bash
+./gradlew :app:testDebugUnitTest --tests org.podbahn.app.CarLinkTest
+./gradlew :app:lintDebug
+python3 -B -m unittest discover -s scripts -p test_ipod_probe.py
+```
+
+## Install matching packages
+
+Check `adb devices -l` first. Select one device with `ANDROID_SERIAL` if needed. For a local build run `./gradlew :app:installDebug :app:installDebugAndroidTest`. Alternatively download and extract **PodBahn-debug** and **PodBahn-instrumentation** from the same [CI run](https://github.com/alexpitcher/PodBahn/actions/workflows/ci.yml). From the directory containing both APKs and the checksum on macOS, run the following commands.
+
+```bash
+shasum -a 256 -c app-debug.apk.sha256
+adb install -r app-debug.apk
+adb install -r app-debug-androidTest.apk
+adb shell pm list instrumentation
+```
+
+A debug signature mismatch often means the installed build came from a different signing key. Prefer rebuilding both packages locally with the existing key. Uninstalling loses local app state and permissions. Never mix an old test APK with a new app when investigating a failure.
+
+## Reproduce CI
+
+The [workflow](../.github/workflows/ci.yml) builds once and runs [emulator-smoke.sh](../scripts/emulator-smoke.sh) on API 26 and 34. It tests media commands with a synthetic HID peer, then exercises the app in landscape and portrait.
+
+**Only run the following on a disposable emulator.** The script installs packages, overrides display size, density and rotation, stops the app and saves logs. Disconnect physical targets and select the intended emulator first. From the repository root after verification:
+
+```bash
+mkdir -p apk
+cp app/build/outputs/apk/debug/app-debug.apk apk/
+cp app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk apk/
+bash scripts/emulator-smoke.sh
+```
+
+Keep generated APKs, screenshots and logs out of commits. Review these artifacts before concluding a change works.
+
+| Artifact | What to check |
+|---|---|
+| `verification-reports` | Unit test XML, failures, skipped tests and lint findings |
+| `emulator-api-26` and `emulator-api-34` | `media-test.txt`, `landscape-test.txt`, `portrait-test.txt` and screenshot evidence |
+| `sleeves.png`, `deck.png`, `index.png` inside emulator evidence | Inspect clipping, reflections, typography and navigation visually. File checks alone cannot judge appearance. |
+| `PodBahn-debug` | Installable debug application plus checksum |
+| `PodBahn-instrumentation` | Android test package, no standalone launcher |
+
+If a run fails, start with the earliest failed job. An SDK or runner setup failure says nothing about the USB protocol. For a JVM failure find the first failed assertion. For an emulator failure check the test summary and the last completed screenshot before reading logcat. The physical [CarHardwareTest](../app/src/androidTest/java/org/podbahn/app/CarHardwareTest.java) is deliberately excluded from these automated runs.

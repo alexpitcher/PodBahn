@@ -1,100 +1,110 @@
-# Stock iPod over a car USB port
+# Direct USB on Android
 
-Benchmark: [2012 Civic audio guide](https://owners.honda.com/utility/download?path=%2Fstatic%2Fpdfs%2F2012%2FCivic+HF%2Faudio_system1.pdf).
-One data cable. Selecting the source starts playback. The receiver and steering wheel can skip tracks.
-Keep the iPod responsible for playback. When reconnecting, read state before sending controls.
-Never toggle blindly on attach, silently substitute demo tracks or read the disk library.
+[Home](../README.md) · [Mac first connection](first-contact.md) · [Acceptance log](hardware-test.md) · [Backend reference](architecture.md)
 
-## Mac first contact
+Use this guide with a **physical Android USB host** and a stock iPod. Keep the vehicle parked. The normal app can inspect USB without running a test. The optional steps use the separate [CarHardwareTest](../app/src/androidTest/java/org/podbahn/app/CarHardwareTest.java) and send real commands.
 
-In the project root, with Python 3 and the iPod initially disconnected:
+## 1. Prepare Android
 
-```sh
-bash scripts/first-contact.sh
+For diagnostics alone, run the app from Android Studio. For live tests, install both debug packages from the same checkout or CI run. See [build instructions](development.md). Keep a separate authorised ADB connection to the Android target while the iPod occupies its USB host port. If you cannot keep ADB connected, stop after diagnostics.
+
+```bash
+adb devices -l
+adb shell pm list instrumentation
 ```
 
-Follow both prompts. If already attached use `--now` (includes other Apple USB hardware).
-Keep the numeric Apple USB and USB config lines. Record the model and firmware separately.
-The probe only enumerates descriptors. It does not claim interfaces, query serials, mount volumes,
-change modes or sync music. macOS itself may mount the disk or offer to sync. Decline sync
-and eject in Finder before unplugging. Do not initialise or restore the iPod.
-Run the parser tests with `python3 -m unittest discover -s scripts -p test_ipod_probe.py`.
+Use one authorised Android target. Disconnect spare emulators or select the correct target with `ANDROID_SERIAL`. Confirm the runner is `org.podbahn.app.test/androidx.test.runner.AndroidJUnitRunner`. Do not share the device list.
 
-## What to look for
+## 2. Inspect before sending commands
 
-* Storage alone in the active configuration is inconclusive. Examine every configuration value.
-* HID interrupt IN and AudioStreaming isochronous data IN in the same configuration are a lead.
-  Alternate settings are advertised possibilities. Neither endpoint proves iAP, authentication,
-  simultaneous availability, a negotiated sample rate or streaming. The Mac tool deliberately
-  leaves active state unknown. Android also attempts GET_CONFIGURATION.
-* If only storage appears, save the result. Check the model, cable and descriptor completeness
-  before considering a different firmware. Do not guess a configuration number.
-* Next hardware gates: eject and verify no active storage users before any authorised mode change,
-  identify and negotiate supported lingoes, observe the actual authentication outcome, read
-  metadata, then test an explicit skip. Verify USB capture separately with muted initial gain,
-  confirm the selected input is USB and stop on detach. Never route a fallback microphone.
+1. Open PodBahn, connect one iPod and refresh diagnostics. Select its Apple USB entry and grant access if prompted.
+2. Wait for inspection to finish. Record the product ID, active configuration, candidate configuration values and the HID interface number. Also record the active alternate and input/output report sizes when available.
+3. Use the table below. The Mac report cannot supply the active state. Repeat Android discovery after every reconnect or USB mode change.
 
-[Host implementation research](https://github.com/RaduTek/pyPodControl) describes iUI, HID and
-Digital Audio 0x0A. [Android USB audio](https://source.android.com/docs/core/audio/usb) depends
-on host kernel and audio policy. Neither establishes E39X7A support. No third-party source copied.
+| Android result | Action |
+|---|---|
+| Permission denied, active state unknown, configuration zero or ambiguous device | Stop. Restore access and refresh. |
+| Active HID interface identified, no storage in that configuration | Start with the basic test below. |
+| Active storage and a separate control plus capture candidate | Read the guarded transition section before sending anything. |
+| Only storage, no candidate or unexpected device | Keep the report. Do not pick a configuration based on another iPod. |
 
-## Active-interface Android check (optional, sends commands)
+The fields are different number spaces. `PRODUCT` is four hexadecimal digits after `05ac:`. `CONFIG` is the decimal configuration value. `IFACE` is the decimal HID interface number in that configuration. Do not enter the audio interface, alternate setting, endpoint address or configuration count.
 
-The app still opens in read-only diagnostics. Normal CI runs CarMediaTest with an in-process peer.
-CarHardwareTest only runs with an explicit instrumentation argument. By default it does not switch USB configurations. Stop at the report if the active configuration has storage, the HID interface
-is unidentified or permission is missing. Do not try random Apple peripherals or interface IDs.
+## 3. Define the test command
 
-For an identified iPod on a parked test system, install matching debug and test APKs
-(`./gradlew :app:installDebug :app:installDebugAndroidTest`). Grant the iPod USB permission
-in diagnostics, wait for inspection to finish, and take the numeric values from that report.
-Use the four-digit hexadecimal product ID and decimal active configuration value and HID
-interface number. This will send legacy Identify and version queries, read current metadata
-and hold a media session for ten seconds. It can change the iPod's remote-control mode.
-Android may publish current track details to other media clients. Do not share raw logs.
+Paste this block into a Bash or zsh terminal on the computer running ADB. It collects the numbers and defines a function. It does not contact the iPod until you call the function.
 
-```sh
-adb shell am instrument -w -r \
-  -e class org.podbahn.app.CarHardwareTest \
-  -e podbahn active-hid -e product "$PRODUCT" -e config "$CONFIG" -e iface "$IFACE" \
-  org.podbahn.app.test/androidx.test.runner.AndroidJUnitRunner
+```bash
+printf 'USB product ID (hex, no 0x) > '
+read -r PRODUCT
+printf 'Configuration value (decimal) > '
+read -r CONFIG
+printf 'HID interface number (decimal) > '
+read -r IFACE
+
+podbahn_test() {
+  adb shell am instrument -w -r \
+    -e class org.podbahn.app.CarHardwareTest \
+    -e podbahn active-hid \
+    -e product "${PRODUCT:?missing product}" \
+    -e config "${CONFIG:?missing configuration}" \
+    -e iface "${IFACE:?missing HID interface}" \
+    "$@" org.podbahn.app.test/androidx.test.runner.AndroidJUnitRunner
+}
 ```
 
-* Add `-e browse yes` for a first page of up to three albums in the current selection.
-* Only after verifying USB input routing, a separate muted experiment accepts
-  `-e rate 44100 -e inputId "$INPUT_ID"` (or 48000). INPUT_ID is the Android AudioDeviceInfo
-  port ID, **not** the USB interface number. Requires Android recording permission already
-  granted to the debug app. The test refuses multiple USB inputs. Never grant this on an
-  untrusted system. By default it advertises a single rate, waits for the iPod's audio attributes and
-  checks Android routing. It does not certify audible output. No samples are saved.
-* Disconnect ends the session. For a new attachment repeat discovery and explicitly reselect.
-  There is no auto-attach, stored pairing or blind resume. A real authentication request ends
-  the experiment. No Apple credential or authentication hardware is included.
-* Raw artwork uses an ordered, bounded pixel buffer. No format conversion, cache or UI binding
-  is included. Media commands are tested through Android's framework, not a BMW bus adapter.
+Use only the numeric values you verified. For the ordinary path enter the **active** configuration. For the explicitly authorised disk transition enter the **target** configuration instead.
 
-## Direct USB test options
+## 4. Start with one remote profile
 
-The Mac helper creates an isolated cached Python environment and saves the redacted descriptor
-report under the user cache. It never requests an Android mode switch.
+Run one command at a time, inspect its outcome and start a fresh session for each experiment. These examples assume the HID configuration is already active.
 
-The following flags belong to the Android instrumentation command above. Add each before
-the test runner name. Choose one remote profile per connection.
+| Command | Effect | Success indicates |
+|---|---|---|
+| `podbahn_test -e profile basic` | Identify Simple and Display Remote, request the Simple Remote version and close | Simple Remote version reply |
+| `podbahn_test -e profile basic -e power yes` | Also request Display Remote power status | Power reply parsed, no claim about battery accuracy |
+| `podbahn_test -e profile basic -e next yes` | Actually press and release Next | Writes completed. Verify a track change on the iPod separately. |
+| `podbahn_test` | Request Extended Interface, refresh metadata and acquire audio focus for a short media session | Current track and state readable. Android media clients may see that metadata. |
+| `podbahn_test -e browse yes` | Also query up to three albums under the current selection | Database transaction completed. An empty page is possible. |
 
-* `-e profile basic` identifies Simple and Display Remote and checks the Simple Remote version.
-  An optional `-e power yes` queries power. `-e next yes` explicitly sends one next-track
-  press and release. Neither is sent by default. Do not combine basic with audio.
-* The default profile uses Extended Interface. For a muted audio test, add `-e dualRate yes`
-  only when both 44100 and 48000 are supported. The requested rate is provisional after
-  the capabilities query until a track announces its actual rate. On changes the previous
-  stream must stop before reopening. A test with no transferred samples fails.
-* Only for a verified Classic (05ac:1261) connected directly to Android, after a successful
-  safe eject and confirmation that the disk is no longer mounted, `-e storage ejected`
-  explicitly requests a switch from storage to the reported non-storage HID + USB capture
-  configuration. Pass its target config and HID interface. Do not use this flag if unsure,
-  on Mac USB passthrough, or if any other host can still access storage. Android checks
-  visible removable volumes but cannot verify other hosts. No drivers are forcibly detached.
-  If Android refuses the switch or the device re-enumerates, rediscover before continuing.
-  Audio startup on this path holds a separate control-only connection for 25 seconds,
-  an experimental compatibility delay based on [ipod-auth-control](https://github.com/matteosandrin/ipod-auth-control).
-* AccessoryAuth is a session provider boundary only. No licensed hardware provider is installed.
-  Real authentication requests stop the standard test. Diagnostics remain read-only.
+The extended test keeps the session open for about ten seconds after setup. Use a known track with a valid queue. It can affect other audio through focus changes. The basic profile closes immediately. Never combine basic with a sample rate. Unexpected profile values fall through to extended mode, so copy the spelling exactly.
+
+Check the instrumentation summary for `OK (1 test)`, no assumption failure and the expected stage. An ADB exit code alone is insufficient. In a second terminal, `adb logcat -s PodBahnTest:I` can show stage messages. Clear old results from your interpretation by checking timestamps. Do not upload raw logs.
+
+## 5. Optional Classic storage transition
+
+**This changes the USB configuration.** Only consider it for a directly attached Classic reporting `05ac:1261`, with an active storage configuration and a separate verified candidate containing HID interrupt input and audio capture without storage.
+
+- Eject the disk safely in Android and verify it is unmounted. Stop if the OS cannot confirm ejection, another host has access, the device disappears or the configuration changes unexpectedly.
+- Do not use USB passthrough for this path. PodBahn can check only the removable volumes visible to Android. It cannot establish that another computer has released the disk.
+- Recheck the report. Set `CONFIG` and `IFACE` to the verified **target** values using step 3. If Android already switched to that configuration, omit the storage flag.
+- Only after these checks, run `podbahn_test -e profile basic -e storage ejected`. The word `ejected` is your confirmation. The command does not eject anything.
+
+[ClassicPort](../app/src/main/java/org/podbahn/app/ClassicPort.java) checks device identity, permission, descriptors and removable volumes. It requests the change once and verifies the active value. A refused switch or re-enumeration ends the attempt. Refresh, reacquire permission if necessary and read the new state. Never force a kernel driver to detach.
+
+The **25-second warm-up** applies only when the same test invocation requests both a storage transition and audio. It opens a control-only session, waits while checking the connection, closes that session and opens another. This experimental delay comes from [ipod-auth-control](https://github.com/matteosandrin/ipod-auth-control). It has not been measured on the target Classic. A separate later audio invocation does not repeat it automatically.
+
+## 6. Optional muted audio test
+
+This is an engineering check. It does not produce audible music. A genuine authentication request ends the current test because no hardware provider is installed.
+
+Requirements include an identified USB source, one USB audio input, a built-in speaker output, recording permission for the debug app and the Android **AudioDeviceInfo port ID** of that specific USB input. USB diagnostics do not provide this ID. Inspect the target's audio routes with `adb shell dumpsys audio` and `adb shell dumpsys media.audio_policy`. If you cannot match the input unambiguously to an Android port ID, stop. Never substitute a USB interface number or a microphone.
+
+On a trusted test device, grant recording permission temporarily if needed. Record whether it was already granted. Start with the verified supported sample rate, for example 44100 Hz.
+
+```bash
+adb shell pm grant org.podbahn.app android.permission.RECORD_AUDIO
+printf 'Verified USB audio input port ID (decimal) > '
+read -r INPUT_ID
+podbahn_test -e rate 44100 -e inputId "${INPUT_ID:?missing port ID}"
+```
+
+Use `48000` instead if required. Add `-e dualRate yes` only if both are supported. The requested rate is provisional after the capabilities query until the iPod announces a track rate. Start with the iPod playing a known track. If the test fails after a paused resume, distinguish missing attributes from a missing input route.
+
+The recorder checks routing, and the output gain is zero. A passing sample check means data reached the muted output buffer. It cannot prove non-silent source data, correct volume, speaker routing in the car or stability across ignition cycles. No samples are saved. If you granted permission solely for this test, revoke it afterwards.
+
+```bash
+adb shell pm revoke org.podbahn.app android.permission.RECORD_AUDIO
+```
+
+Disconnect ends the session. Reconnect requires discovery and explicit selection. Use the [troubleshooting table](hardware-test.md) before repeating a failure.
