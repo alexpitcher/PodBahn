@@ -31,37 +31,11 @@ import kotlin.math.*
 
 internal val BarMetal = Brush.verticalGradient(listOf(Color(0xff303033),Color(0xff121214)))
 internal val BodyMetal = Brush.verticalGradient(listOf(Color(0xff212224),Color.Black))
-/** The one look for "you are here" on metal. */
-internal val RaisedFace = Brush.verticalGradient(listOf(Color(0xff4c4e54),Color(0xff33343a)))
-internal val SelectedBlue = Brush.verticalGradient(listOf(Color(0xff2874d4),Color(0xff17539f)))
-internal val IndexRow = Brush.verticalGradient(listOf(Color(0xff1c1d20),Color(0xff191a1d)))
-internal val IndexPaper = Color(0xff121315)
-internal val IndexInk = Color(0xfff1f2f4)
+internal val SelectedBlue = Brush.verticalGradient(listOf(Color(0xff79b9ff),Color(0xff206fd1),Color(0xff114996)))
+internal val IndexRow = Brush.verticalGradient(listOf(Color.White,Color(0xffe2e6eb)))
+internal val IndexPaper = Color(0xffedf0f3)
+internal val IndexInk = Color(0xff101114)
 internal val Caption = Color(0xffb9babc)
-internal val IndexDetail = Color(0xffa4a8af)
-internal val IndexRule = Color(0xff2b2d31)
-internal val ProgressBlue = Color(0xff4f9bf0)
-
-/** A one-pixel seam where two metal surfaces meet. */
-internal fun Modifier.seam(top:Boolean=false, color:Color=Color.Black) = drawWithContent {
-    drawContent()
-    drawRect(color,androidx.compose.ui.geometry.Offset(0f,if(top) 0f else size.height-1f),
-        androidx.compose.ui.geometry.Size(size.width,1f))
-}
-
-internal enum class Way { LEFT, RIGHT }
-
-@Composable
-internal fun Chevron(way:Way,color:Color,modifier:Modifier=Modifier) {
-    Canvas(modifier.size(10.dp,18.dp)) {
-        val tip=if(way==Way.RIGHT) size.width else 0f
-        val tail=size.width-tip
-        val stroke=2.5.dp.toPx()
-        val middle=androidx.compose.ui.geometry.Offset(tip,size.height/2)
-        drawLine(color,androidx.compose.ui.geometry.Offset(tail,0f),middle,stroke,StrokeCap.Round)
-        drawLine(color,middle,androidx.compose.ui.geometry.Offset(tail,size.height),stroke,StrokeCap.Round)
-    }
-}
 
 internal val albums = listOf("Relay", "Glasshouse", "Night Service", "Road Sessions", "Low Sun", "Meridian", "Telemetry")
 internal val artists = listOf("Radio Coast","Arden","Night Transit","Signal Archive","Mae Field","August Blue","Line Eight")
@@ -133,45 +107,24 @@ internal fun Modifier.sleeveShadow() = this.drawBehind {
 @Composable
 internal fun AlbumArt(album:String,modifier:Modifier,description:String?=null) {
     val i=albums.indexOf(album)
-    val shape=RoundedCornerShape(6.dp)
-    if(i>=0) Image(sleeve(i),description,modifier.clip(shape).border(1.dp,Color(0x1fffffff),shape))
-    else Box(modifier.clip(shape).background(BarMetal),contentAlignment=Alignment.Center) {
+    if(i>=0) Image(sleeve(i),description,modifier)
+    else Box(modifier.background(BarMetal),contentAlignment=Alignment.Center) {
         Image(painterResource(R.drawable.ic_podbahn),description,Modifier.fillMaxSize(0.5f))
     }
 }
 
 @Composable
-internal fun AluTab(label:String,tag:String,active:Boolean=false,modifier:Modifier=Modifier,height:Dp=58.dp,textSize:TextUnit=17.sp,action:()->Unit) {
+internal fun AluTab(label:String,tag:String,active:Boolean=false,modifier:Modifier=Modifier,height:Dp=58.dp,action:()->Unit) {
     val source=remember { MutableInteractionSource() }
     val pressed by source.collectIsPressedAsState()
     Box(modifier.height(height).widthIn(min=76.dp).testTag(tag)
         .semantics { selected=active }.clickable(interactionSource=source,indication=null,role=Role.Tab,onClick=action)
         .padding(horizontal=2.dp,vertical=10.dp)
-        .background(if(active || pressed) RaisedFace
+        .background(if(active || pressed) Brush.verticalGradient(listOf(Color.Black,Color(0xff303133)))
             else Brush.verticalGradient(listOf(Color.Transparent,Color.Transparent)),RoundedCornerShape(7.dp))
         .padding(horizontal=17.dp),contentAlignment=Alignment.Center) {
-        Text(label,color=if(active || pressed) Color.White else Color(0xffbcbdbf),fontSize=textSize,maxLines=1,
+        Text(label,color=if(active || pressed) Color.White else Color(0xffbcbdbf),fontSize=17.sp,maxLines=1,
             style=titleShadow(1f),fontWeight=if(active) FontWeight.Bold else FontWeight.Normal)
-    }
-}
-
-/** One segment of a recessed switch. The touch area is taller than the drawn track. */
-@Composable
-internal fun Segment(label:String,tag:String,active:Boolean,first:Boolean,last:Boolean,modifier:Modifier=Modifier,action:()->Unit) {
-    val source=remember { MutableInteractionSource() }
-    val pressed by source.collectIsPressedAsState()
-    val start=if(first) 12.dp else 0.dp
-    val end=if(last) 12.dp else 0.dp
-    Box(modifier.height(76.dp).widthIn(min=136.dp).testTag(tag)
-        .semantics { selected=active }.clickable(interactionSource=source,indication=null,role=Role.Tab,onClick=action)
-        .padding(vertical=12.dp)
-        .background(Color(0xff08080a),RoundedCornerShape(start,end,end,start))
-        .padding(start=if(first) 4.dp else 0.dp,end=if(last) 4.dp else 0.dp,top=4.dp,bottom=4.dp),
-        contentAlignment=Alignment.Center) {
-        if(active || pressed) Box(Modifier.matchParentSize()
-            .background(RaisedFace,RoundedCornerShape(9.dp)))
-        Text(label,Modifier.padding(horizontal=14.dp),color=if(active || pressed) Color.White else Color(0xffa9abb0),
-            fontSize=17.sp,maxLines=1,fontWeight=if(active) FontWeight.Bold else FontWeight.Normal)
     }
 }
 
@@ -191,10 +144,21 @@ internal fun AluButton(label:String,modifier:Modifier=Modifier,primary:Boolean=f
 
 /** Brushed graphite face with a lit top edge. */
 internal fun Modifier.machined() = this
-    .background(Brush.verticalGradient(listOf(Color(0xff2e2f33),Color(0xff1a1b1e))))
-    .drawBehind {
-        drawLine(Color(0x33ffffff),androidx.compose.ui.geometry.Offset(0f,1.dp.toPx()),
-            androidx.compose.ui.geometry.Offset(size.width,1.dp.toPx()),1f)
+    .background(Brush.verticalGradient(0f to Color(0xff535456),0.025f to Color(0xff343537),
+        0.5f to Color(0xff202123),1f to Color(0xff111214)))
+    .drawWithCache {
+        val random=kotlin.random.Random(37)
+        val grain=List((size.height*2).toInt()) {
+            androidx.compose.ui.geometry.Offset(random.nextFloat()*size.width,random.nextFloat()*size.height)
+        }
+        onDrawBehind {
+            grain.forEachIndexed { i,pt ->
+                drawLine(if(i%2==0) Color(0x08ffffff) else Color(0x16000000),pt,
+                    pt.copy(x=pt.x+size.width*0.21f),1f)
+            }
+            drawLine(Color(0x55ffffff),androidx.compose.ui.geometry.Offset(0f,1.dp.toPx()),
+                androidx.compose.ui.geometry.Offset(size.width,1.dp.toPx()),1f)
+        }
     }
 
 @Composable
@@ -205,7 +169,7 @@ internal fun TransportKey(label:String,tag:String,modifier:Modifier,primary:Bool
         .semantics { contentDescription=label }
         .clickable(interactionSource=source,indication=null,role=Role.Button,onClick=action)
         .background(if(down) Color(0x88000000) else Color.Transparent),contentAlignment=Alignment.Center) {
-        Canvas(Modifier.size(if(primary) 44.dp else 36.dp).offset(y=if(down) 1.dp else 0.dp)) {
+        Canvas(Modifier.size(if(primary) 46.dp else 40.dp).offset(y=if(down) 2.dp else 0.dp)) {
             val u=size.minDimension
             val shape=Path()
             fun triangle(x:Float,width:Float) {
@@ -221,9 +185,9 @@ internal fun TransportKey(label:String,tag:String,modifier:Modifier,primary:Bool
                 "Previous" -> { triangle(0.96f,-0.46f);triangle(0.5f,-0.46f) }
                 else -> { triangle(0.04f,0.46f);triangle(0.5f,0.46f) }
             }
-            translate(top=1.dp.toPx()) { drawPath(shape,Color(0x99000000)) }
-            drawPath(shape,Brush.verticalGradient(if(down) listOf(Color(0xff9a9ca0),Color(0xffc4c6c9))
-                else listOf(Color.White,Color(0xffcfd1d5))))
+            translate(top=if(down) -1.dp.toPx() else 2.dp.toPx()) { drawPath(shape,Color.Black) }
+            drawPath(shape,Brush.verticalGradient(if(down) listOf(Color.Gray,Color.LightGray)
+                else listOf(Color.White,Color(0xffe5e6e8),Color(0xffa2a4a8),Color(0xffd1d2d4))))
         }
     }
 }
@@ -248,16 +212,22 @@ internal fun TransportPanel(playing:Boolean,previousTag:String,toggleTag:String,
     }
 }
 
-/** Status only. Seeking is not wired to any command, so there is no handle. */
+/** Status only. Seeking is not wired to any command. */
 @Composable
 internal fun Groove(fraction:Float,modifier:Modifier) {
     Canvas(modifier.height(24.dp)) {
-        val thick=6.dp.toPx()
-        val round=androidx.compose.ui.geometry.CornerRadius(thick/2)
-        val top=androidx.compose.ui.geometry.Offset(0f,(size.height-thick)/2)
-        drawRoundRect(Color(0x26ffffff),top.copy(y=top.y+1f),androidx.compose.ui.geometry.Size(size.width,thick),round)
-        drawRoundRect(Color(0xff050506),top,androidx.compose.ui.geometry.Size(size.width,thick),round)
-        if(fraction>0f) drawRoundRect(ProgressBlue,top,
-            androidx.compose.ui.geometry.Size((size.width*fraction).coerceAtLeast(thick),thick),round)
+        val m=size.height/2
+        val r=8.dp.toPx()
+        val x=r+(size.width-2*r)*fraction
+        val start=androidx.compose.ui.geometry.Offset(0f,m)
+        val end=androidx.compose.ui.geometry.Offset(size.width,m)
+        drawLine(Color(0xff494a4d),start.copy(y=m+1.dp.toPx()),end.copy(y=m+1.dp.toPx()),8.dp.toPx(),StrokeCap.Round)
+        drawLine(Color.Black,start,end,8.dp.toPx(),StrokeCap.Round)
+        drawLine(Color(0xff919497),start,end.copy(x=x),5.dp.toPx(),StrokeCap.Round)
+        drawCircle(Color.Black,r+1.dp.toPx(),androidx.compose.ui.geometry.Offset(x,m+1.dp.toPx()))
+        val hub=androidx.compose.ui.geometry.Offset(x,m)
+        drawCircle(Brush.sweepGradient(listOf(Color.White,Color.Gray,Color.White,Color.LightGray,
+            Color.White,Color.Gray,Color.White),center=hub),r,hub)
+        drawCircle(Color.White.copy(alpha=0.52f),r,hub,style=androidx.compose.ui.graphics.drawscope.Stroke(1f))
     }
 }

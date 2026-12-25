@@ -69,7 +69,7 @@ class PlayerSmokeTest {
                 await("playback-state", "PAUSED")
                 screenshot("player-paused")
                 if (mode == "landscape") {
-                    tap("lab")
+                    compose.onNodeWithTag("lab").performTouchInput { longClick() }
                     await("shelf-title", "Road Sessions")
                     SystemClock.sleep(800)
                     screenshot("sleeves")

@@ -1,6 +1,6 @@
 # Aluminium design lab
 
-Open Player preview → Design lab in landscape. The rest of the app now shares its finish through `Aluminium.kt`; the lab remains the place to try interactions. This isolated experiment uses seven original synthetic sleeves and two example track slots each. Its timer is silent and independent of the iAP simulator. Demo returns to the existing player.
+Open Player preview, then long-press the PodBahn name, in landscape. The rest of the app now shares its finish through `Aluminium.kt`; the lab remains the place to try interactions. This isolated experiment uses seven original synthetic sleeves and two example track slots each. Its timer is silent and independent of the iAP simulator. Demo returns to the existing player.
 
 | Study | Interaction to evaluate | Tradeoff |
 |---|---|---|
