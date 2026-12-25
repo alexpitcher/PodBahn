@@ -2,8 +2,8 @@ package org.podbahn.app.ui
 
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.setContent
-import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.rememberScrollState
@@ -14,14 +14,14 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.res.painterResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.tooling.preview.Preview
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import org.podbahn.app.R
 
 data class DeviceRow(val title: String, val detail: String, val onClick: Runnable)
 data class DiagnosticsState(val status: String = "Waiting for an iPod", val report: String = "",
@@ -45,73 +45,75 @@ class DiagnosticsController {
 @Composable
 fun DiagnosticsScreen(state: DiagnosticsState, onPreview: () -> Unit, onRefresh: () -> Unit,
                       onShare: () -> Unit, modifier: Modifier = Modifier) {
-    BoxWithConstraints(modifier.fillMaxSize().background(Asphalt).safeDrawingPadding().padding(16.dp)) {
+    BoxWithConstraints(modifier.fillMaxSize().background(Color.Black).safeDrawingPadding()) {
         val landscape = maxWidth > maxHeight
-        Column(Modifier.fillMaxSize(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
-            Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                Image(painterResource(R.drawable.ic_podbahn), null, Modifier.size(44.dp))
-                Spacer(Modifier.width(10.dp))
-                Column(Modifier.weight(1f)) {
-                    Text("PodBahn", fontWeight = FontWeight.SemiBold, color = Ink, fontSize = 25.sp)
-                    Text("USB DIAGNOSTICS", color = Amber, fontSize = 11.sp, letterSpacing = 1.sp)
-                }
-                Button(onClick = onPreview, shape = RoundedCornerShape(8.dp),
-                    modifier = Modifier.heightIn(min = 48.dp).testTag("player-preview")) { Text("Player preview") }
+        Column(Modifier.fillMaxSize()) {
+            Row(Modifier.fillMaxWidth().background(BarMetal).padding(horizontal = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+                Brand("USB DIAGNOSTICS", Modifier.weight(1f))
+                AluTab("Player preview  ›", "player-preview", height = 76.dp, action = onPreview)
             }
-            Text(state.status, color = Ink, fontSize = 20.sp, fontWeight = FontWeight.SemiBold,
-                modifier = Modifier.testTag("device-status"))
-            if (landscape) {
-                Row(Modifier.weight(1f).fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(12.dp)) {
-                    DevicesPanel(state, onRefresh, Modifier.weight(1f).fillMaxHeight())
-                    ReportPanel(state, onShare, Modifier.weight(1.3f).fillMaxHeight())
-                }
-            } else {
-                Column(Modifier.weight(1f).fillMaxWidth(), verticalArrangement = Arrangement.spacedBy(12.dp)) {
+            Column(Modifier.weight(1f).fillMaxWidth().background(BodyMetal).padding(16.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                Text(state.status, color = Ink, fontSize = 22.sp, fontWeight = FontWeight.Bold, style = titleShadow(),
+                    modifier = Modifier.testTag("device-status"))
+                if (landscape) {
+                    Row(Modifier.weight(1f).fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
+                        DevicesPanel(state, onRefresh, Modifier.weight(1f).fillMaxHeight())
+                        ReportPanel(state, onShare, Modifier.weight(1.3f).fillMaxHeight())
+                    }
+                } else {
                     DevicesPanel(state, onRefresh, Modifier.weight(1f).fillMaxWidth())
                     ReportPanel(state, onShare, Modifier.weight(1f).fillMaxWidth())
                 }
+                Text("Live playback not enabled", color = Muted, fontSize = 13.sp)
             }
-            Text("USB diagnostics · live playback not enabled", color = Muted, fontSize = 12.sp)
         }
+    }
+}
+
+/** A recessed panel with a machined heading. */
+@Composable
+private fun Well(title: String, paper: Color, modifier: Modifier, content: @Composable ColumnScope.() -> Unit) {
+    val shape = RoundedCornerShape(9.dp)
+    Column(modifier.clip(shape).background(paper).border(1.dp, Color(0xff3a3b3e), shape)) {
+        Text(title, color = Ink, fontSize = 17.sp, fontWeight = FontWeight.Bold, style = titleShadow(1f),
+            modifier = Modifier.fillMaxWidth().background(BarMetal).padding(horizontal = 16.dp, vertical = 10.dp))
+        Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()), content = content)
     }
 }
 
 @Composable
 private fun DevicesPanel(state: DiagnosticsState, onRefresh: () -> Unit, modifier: Modifier) {
-    Surface(modifier, shape = RoundedCornerShape(14.dp), color = Panel) {
-        Column(Modifier.fillMaxSize().padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            Text("Devices", fontSize = 20.sp, fontWeight = FontWeight.SemiBold)
-            Column(Modifier.weight(1f).verticalScroll(rememberScrollState()), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                if (state.devices.isEmpty()) {
-                    Text("No Apple USB device detected.", color = Ink, fontWeight = FontWeight.Medium)
-                    Text("Connect an iPod using a data cable.", color = Muted, fontSize = 14.sp)
-                } else {
-                    state.devices.forEach { device ->
-                        Column(Modifier.fillMaxWidth().heightIn(min = 56.dp).clip(RoundedCornerShape(8.dp))
-                            .background(Raised).clickable { device.onClick.run() }.padding(12.dp)) {
-                            Text(device.title, fontWeight = FontWeight.Medium)
-                            Text(device.detail, color = Muted, fontSize = 13.sp)
-                        }
+    Column(modifier, verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        Well("Devices", IndexPaper, Modifier.weight(1f).fillMaxWidth()) {
+            if (state.devices.isEmpty()) Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                Text("No Apple USB device detected.", color = IndexInk, fontWeight = FontWeight.Medium)
+                Text("Connect an iPod using a data cable.", color = Color.DarkGray, fontSize = 15.sp)
+            }
+            state.devices.forEach { device ->
+                Row(Modifier.fillMaxWidth().heightIn(min = 76.dp).background(IndexRow)
+                    .clickable(role = Role.Button) { device.onClick.run() }.padding(horizontal = 16.dp, vertical = 8.dp),
+                    verticalAlignment = Alignment.CenterVertically) {
+                    Column(Modifier.weight(1f)) {
+                        Text(device.title, color = IndexInk, fontSize = 18.sp, fontWeight = FontWeight.Medium)
+                        Text(device.detail, color = Color.DarkGray, fontSize = 15.sp)
                     }
+                    Text("›", color = IndexInk, fontSize = 30.sp)
                 }
             }
-            Button(onClick = onRefresh, shape = RoundedCornerShape(8.dp),
-                modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) { Text("Refresh devices") }
         }
+        AluButton("Refresh devices", Modifier.fillMaxWidth(), primary = true, action = onRefresh)
     }
 }
 
 @Composable
 private fun ReportPanel(state: DiagnosticsState, onShare: () -> Unit, modifier: Modifier) {
-    Surface(modifier, shape = RoundedCornerShape(14.dp), color = Panel) {
-        Column(Modifier.fillMaxSize().padding(14.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-            Text("Connection report", fontSize = 20.sp, fontWeight = FontWeight.SemiBold)
-            Column(Modifier.weight(1f).verticalScroll(rememberScrollState())) {
-                Text(state.report, color = Muted, fontSize = 13.sp, fontFamily = FontFamily.Monospace)
-            }
-            OutlinedButton(onClick = onShare, shape = RoundedCornerShape(8.dp),
-                modifier = Modifier.fillMaxWidth().heightIn(min = 48.dp)) { Text("Share redacted report") }
+    Column(modifier, verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        Well("Connection report", Color(0xff0b0c0e), Modifier.weight(1f).fillMaxWidth()) {
+            Text(state.report, color = Color.LightGray, fontSize = 13.sp, letterSpacing = 0.sp, fontFamily = FontFamily.Monospace,
+                modifier = Modifier.padding(16.dp))
         }
+        AluButton("Share redacted report", Modifier.fillMaxWidth(), action = onShare)
     }
 }
 

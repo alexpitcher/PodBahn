@@ -22,8 +22,8 @@ class PlayerStateTest {
     @Test fun trackAndPlaybackSurviveRecreation() {
         ActivityScenario.launch(DemoActivity::class.java).use { scenario ->
             await("track-title", "Northbound")
-            compose.onNodeWithTag("next").performScrollTo().performClick()
-            compose.onNodeWithTag("toggle").performScrollTo().performClick()
+            compose.onNodeWithTag("next").performClick()
+            compose.onNodeWithTag("toggle").performClick()
             await("track-title", "After the Rain")
             scenario.recreate()
             await("track-title", "After the Rain")

@@ -19,7 +19,8 @@ The source lives in [the UI package](../app/src/main/java/org/podbahn/app/ui/). 
 | `PlayerScreen.kt` | Player, library and Compose previews |
 | `AluminiumLab.kt` | Cover Flow, album index and player prototypes |
 | `DiagnosticsScreen.kt` | Device inspection screen |
-| `PodBahnTheme.kt` | Shared visual styling |
+| `Aluminium.kt` | Shared finishes, transport panel, index rows and sleeve art |
+| `PodBahnTheme.kt` | Colours and type |
 
 For a file containing previews, use **Split** or **Design** and rebuild if prompted. Interactive Preview uses preview data. The running player uses the simulated transport. Neither verifies physical hardware.
 

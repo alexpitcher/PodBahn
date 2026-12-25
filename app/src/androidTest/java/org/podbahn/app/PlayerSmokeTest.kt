@@ -30,6 +30,12 @@ class PlayerSmokeTest {
         compose.onNodeWithTag(tag).assertTextEquals(value).assertIsDisplayed()
     }
 
+    private fun awaitKey(tag: String, action: String) {
+        compose.waitUntil(10_000) {
+            compose.onAllNodes(hasTestTag(tag) and hasContentDescription(action)).fetchSemanticsNodes().isNotEmpty()
+        }
+    }
+
     private fun tap(tag: String) {
         // Scroll the specific UI panel where needed and inject a genuine touch gesture.
         val node = compose.onNodeWithTag(tag)
@@ -63,7 +69,7 @@ class PlayerSmokeTest {
                 await("playback-state", "PAUSED")
                 screenshot("player-paused")
                 if (mode == "landscape") {
-                    tap("lab")
+                    compose.onNodeWithTag("lab").performTouchInput { longClick() }
                     await("shelf-title", "Road Sessions")
                     SystemClock.sleep(800)
                     screenshot("sleeves")
@@ -88,7 +94,7 @@ class PlayerSmokeTest {
                 }
                 tap("toggle")
                 await("playback-state", "PLAYING (SIMULATED)")
-                await("toggle", "Pause")
+                awaitKey("toggle", "Pause")
                 screenshot("player-playing")
                 tap("next")
                 await("track-position", "NOW PLAYING · 2 / 5")
@@ -118,7 +124,7 @@ class PlayerSmokeTest {
                 // Resume the previous artist filter; mini player can pause without leaving it.
                 compose.onNodeWithTag("browse-back").assertIsDisplayed()
                 tap("mini-toggle")
-                await("mini-toggle", "Play")
+                awaitKey("mini-toggle", "Play")
                 tap("mini-now")
                 await("playback-state", "PAUSED")
                 tap("diagnostics")

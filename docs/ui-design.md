@@ -10,12 +10,12 @@ The Eonon is ordinary Android, not Android Automotive OS. We use Google's public
 
 ## User flows
 
-- Now playing: current title, artist, album, elapsed/total time, large previous/play/pause/next controls. Progress is status-only (no seek command wired). The artwork is an original placeholder, not artwork fetched from an iPod.
+- Now playing: current title, artist, album, elapsed/remaining time, large previous/play/pause/next controls. Progress is status-only (no seek command wired). The artwork is an original synthetic sleeve chosen by demo album name, not artwork fetched from an iPod.
 - Library: one tap from Now playing; tracks, albums and artists; album/artist groups open indexed tracks. A track tap selects that index through the simulated protocol and returns to Now playing. Browse category/group and scroll position survive navigation. Mini player gives play/pause and return to Now playing.
 - Back while browsing: group → category → Now playing. USB diagnostics intentionally remains a separate activity.
 - No search, shuffle, repeat, volume, seek, artwork download or other control until its behavior is implemented. Demo label remains visible.
 
-The accent follows the existing owner's blue theme, with a tinted selected background rather than orange. Original artwork/icon assets remain untouched. No external soundtrack or album cover is shipped.
+Every screen uses the aluminium finish from `Aluminium.kt`: graphite title bars, a machined transport panel, light index rows and a blue selection, set in Arimo. The design lab draws with the same parts, so change a finish there once. Transport keys are symbols with spoken descriptions. Original artwork/icon assets remain untouched. No external soundtrack or album cover is shipped. The finishes are the design lab's own and are the reference for any change: match them, don't reinterpret them. The player keeps previous, play/pause and next in one machined panel along the bottom, and the library has the same three under its list. On wide screens the library categories run down the left side. The design lab opens with a long press on the PodBahn name.
 
 The emulator library uses bounded indexed requests against the simulated iAP device and groups its returned metadata, not a hard-coded second library. Real iPod category enumeration, audio and playback semantics remain unverified. Hardware implementation must paginate large libraries and keep transfers off the UI thread; do not use the bounded demo method for physical devices.
 
