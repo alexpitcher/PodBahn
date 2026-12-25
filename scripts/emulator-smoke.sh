@@ -18,6 +18,9 @@ collect_screenshots() {
   local mode="$1"
   for name in diagnostics player-paused player-playing next-track library-tracks library-albums library-album-tracks selected-track returned failure; do
     local file="ui-$mode-$name.png"
+    # The failure frame only exists after a failed run, and exec-out does not
+    # report a missing file, so ask first.
+    adb shell run-as org.podbahn.app /system/bin/ls "files/$file" 2>/dev/null | grep -q "^files/$file" || continue
     # Android 8 only provides test as a shell builtin; run-as cannot exec it.
     # Read the file directly using absolute cat and validate on the host.
     if ! adb exec-out run-as org.podbahn.app /system/bin/cat "files/$file" > "emulator-evidence/$file"; then
