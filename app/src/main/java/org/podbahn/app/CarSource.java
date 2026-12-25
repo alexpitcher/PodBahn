@@ -83,6 +83,8 @@ final class CarSource implements AutoCloseable {
             if (!closed) worker.postDelayed(this,1500);
         }
     };
+    private static final int MAX_MISSED_POLLS=5;
+    private int misses;
     private void runCommand(int cmd) {
         if (closed || !focused) return;
         try {
@@ -92,9 +94,12 @@ final class CarSource implements AutoCloseable {
             } else if (cmd!=0) player.control(cmd);
             refresh();
             updateRoute();
+            misses=0;
         } catch (CarLink.Refused | PlayerSession.Unsettled ex) {
-            // The link is intact. Keep the last published state; the next poll reads again.
+            // The link is intact. Keep the last published state; the next poll reads again,
+            // but do not show stale metadata indefinitely.
             android.util.Log.i("PodBahn",ex.getMessage());
+            if (cmd==0 && ++misses>=MAX_MISSED_POLLS) { failure=ex; close(); }
         } catch (IOException | RuntimeException ex) { failure=ex; close(); }
     }
     private PlayerSession.Snapshot refresh() throws IOException {

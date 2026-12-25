@@ -35,6 +35,8 @@ adb version
 bash scripts/verify.sh
 ```
 
+On Windows run the same script from Git Bash with `ANDROID_HOME` pointing at the SDK, for example `C:/Users/you/AppData/Local/Android/Sdk`.
+
 [verify.sh](../scripts/verify.sh) checks the first-contact launcher syntax, runs Python tests when Python 3 is available, checks the pinned Gradle distribution and SDK tools, runs JVM tests and lint, builds both APKs, verifies the debug APK signature and writes its SHA-256 checksum. It does not launch an emulator.
 
 For faster feedback while developing, use one of these commands.
@@ -43,6 +45,12 @@ For faster feedback while developing, use one of these commands.
 ./gradlew :app:testDebugUnitTest --tests org.podbahn.app.CarLinkTest
 ./gradlew :app:lintDebug
 python3 -B -m unittest discover -s scripts -p test_ipod_probe.py
+```
+
+The parser fuzz tests run 20,000 seeded inputs each. For a longer run set the count:
+
+```bash
+PODBAHN_FUZZ=5000000 ./gradlew :app:testDebugUnitTest --tests org.podbahn.app.ParserFuzzTest --rerun
 ```
 
 ## Install matching packages

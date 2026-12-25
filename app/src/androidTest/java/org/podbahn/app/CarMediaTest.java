@@ -26,7 +26,7 @@ public class CarMediaTest {
         final DemoTransport demo=new DemoTransport(()->0L);
         final ArrayDeque<byte[]> replies=new ArrayDeque<>();
         volatile boolean closed;
-        volatile boolean refusePlay, idle;
+        volatile boolean refusePlay, refuseStatus, idle;
         volatile int refused;
         public void write(byte[] r,int ms) throws IOException {
             byte[] f=hid.decode(Collections.singletonList(r));
@@ -37,7 +37,8 @@ public class CarMediaTest {
             else if (refusePlay && Iap.u(p[2])==Iap.CONTROL && Iap.u(p[3])==10) {
                 refused++;
                 reply=Iap.frame(4,0,1,4,0,Iap.CONTROL);
-            } else if (idle && Iap.u(p[2])==Iap.POSITION) reply=Iap.frame(4,0,31,255,255,255,255);
+            } else if (refuseStatus && Iap.u(p[2])==Iap.STATUS) reply=Iap.frame(4,0,1,4,0,Iap.STATUS);
+            else if (idle && Iap.u(p[2])==Iap.POSITION) reply=Iap.frame(4,0,31,255,255,255,255);
             else reply=demo.exchange(f);
             replies.addAll(hid.encode(reply));
         }
@@ -86,6 +87,15 @@ public class CarMediaTest {
             assertEquals(1,p.refused);
             assertFalse(p.closed);
             assertNull(source.failure());
+        });
+    }
+    @Test public void persistentlyRefusedPollsEndTheSession() throws Exception {
+        session(new Peer(),(context,p,source,controller)->{
+            p.refuseStatus=true;
+            long end=SystemClock.elapsedRealtime()+20000;
+            while (!p.closed && SystemClock.elapsedRealtime()<end) SystemClock.sleep(100);
+            assertTrue(p.closed);
+            assertTrue(source.failure() instanceof CarLink.Refused);
         });
     }
     @Test public void idleDeviceCanBeSelected() throws Exception {
