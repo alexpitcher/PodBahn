@@ -73,3 +73,15 @@ The harness covers identification, remote control, current track and albums. It 
 | `USBError` during `switch` | macOS refused the configuration change. Unplug. Do not retry with `sudo`. |
 | `AUTH_REQUIRED` | The iPod wants an authenticated accessory. No provider is installed. |
 | `switch not confirmed` | Unplug, reconnect and repeat the descriptor check. |
+
+## Offline checks, including on Windows
+
+```powershell
+python scripts/test_harness.py
+```
+
+This needs Python 3 and a JDK 17 or newer (`JAVA_HOME` or `javac` on `PATH`). It uses a fake iPod and stub USB modules, installs nothing and touches no device. `scripts/mac/sources.txt` lists the Android-free classes the harness compiles.
+
+The harness depends on the guarded switch and `CarLink` changes in [#7](https://github.com/alexpitcher/PodBahn/pull/7). It does not depend on the interface changes in #8.
+
+Only the Classic (`05ac:1261`) can be switched. `PODBAHN_PID` selects another model for `read` and `basic`, which never change its configuration.
