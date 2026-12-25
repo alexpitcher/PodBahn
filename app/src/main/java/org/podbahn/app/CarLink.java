@@ -54,9 +54,12 @@ final class CarLink implements PlayerSession.Transport, Closeable {
     }
     private byte[] receive(long end) throws IOException {
         List<byte[]> fragments = new ArrayList<>();
-        for (int n=0; n<259; n++) {
+        int total=0;
+        for (int n=0; n<4101; n++) {
             byte[] r = io.read(remaining(end));
             if (r == null || r.length < 3 || r.length > 1024) throw new IOException("bad HID length");
+            total+=r.length-2;
+            if (total>5123) throw new IOException("oversize HID frame");
             fragments.add(r);
             if ((r[1] & 2) == 0) return input.decode(fragments);
         }

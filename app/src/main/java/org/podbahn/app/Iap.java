@@ -56,10 +56,18 @@ public final class Iap {
     }
     public static byte[] payload(byte[] f) {
         if(f==null || f.length<5 || u(f[0])!=255 || u(f[1])!=0x55 ||
-            u(f[2])==0 || f.length!=u(f[2])+4) throw new IllegalArgumentException("frame");
+            f.length>4102) throw new IllegalArgumentException("frame");
+        int header=3, length=u(f[2]);
+        if (length==0) {
+            if (f.length<7) throw new IllegalArgumentException("long header");
+            header=5;
+            length=(u(f[3])<<8)|u(f[4]);
+            if (length<256) throw new IllegalArgumentException("noncanonical long frame");
+        }
+        if (f.length!=header+length+1) throw new IllegalArgumentException("length");
         int sum=0; for(int i=2;i<f.length;i++) sum+=u(f[i]);
         if((sum&255)!=0) throw new IllegalArgumentException("checksum");
-        return Arrays.copyOfRange(f,3,f.length-1);
+        return Arrays.copyOfRange(f,header,f.length-1);
     }
     public static int u(byte b){return b&255;}
     public static long number(byte[] p,int offset){

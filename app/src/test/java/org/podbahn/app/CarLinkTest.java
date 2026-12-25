@@ -57,7 +57,9 @@ public class CarLinkTest {
         add(0,16,4,1,9);
         link.identify(44100);
         assertEquals(44100,link.rate());
-        assertArrayEquals(new byte[]{10,3,0,0,(byte)172,68},sent.get(3));
+        assertArrayEquals(new byte[]{0,5},sent.get(1));
+        assertArrayEquals(new byte[]{0,15,4},sent.get(3));
+        assertArrayEquals(new byte[]{10,3,0,0,(byte)172,68},sent.get(2));
         assertArrayEquals(new byte[]{10,0,0,4},sent.get(4));
     }
     @Test public void artworkFragments() throws IOException {
@@ -83,5 +85,43 @@ public class CarLinkTest {
         incoming.add(new byte[]{1,1,85,0,0,0,0,0});
         assertThrows(IOException.class,link::identify);
         assertTrue(closed);
+    }
+
+    @Test public void longFramesAcrossReportSizes() {
+        for (int length : new int[]{256,257,511,1024,4096}) {
+            byte[] f=new byte[length+6];
+            f[0]=-1; f[1]=85; f[3]=(byte)(length>>>8); f[4]=(byte)length;
+            for (int i=5;i<f.length-1;i++) f[i]=(byte)i;
+            for (int i=2;i<f.length-1;i++) f[f.length-1]-=f[i];
+            for (int size : new int[]{4,8,32,64,512,1024}) {
+                HidFraming h=new HidFraming(new HidFraming.Definition(1,size));
+                assertArrayEquals(f,h.decode(h.encode(f)));
+            }
+            f[8]^=1;
+            assertThrows(IllegalArgumentException.class,()->Iap.payload(f));
+        }
+    }
+    @Test public void reconnectReadsStateWithoutChangingIt() throws IOException {
+        for (int cycle=0;cycle<32;cycle++) {
+            DemoTransport device=new DemoTransport(()->0L);
+            Deque<byte[]> queue=new ArrayDeque<>();
+            try (CarLink fresh=new CarLink(new CarLink.Reports(){
+                public void write(byte[] r,int ms) throws IOException {
+                    byte[] f=output.decode(Collections.singletonList(r));
+                    byte[] p=Iap.payload(f);
+                    if (p[0]==0 && p[1]==1) return;
+                    if (p[0]==4) assertNotEquals(Iap.CONTROL,Iap.u(p[2]));
+                    queue.addAll(input.encode(p[0]==0?Iap.frame(0,16,4,1,9):device.exchange(f)));
+                }
+                public byte[] read(int ms){return queue.remove();}
+                public void close(){queue.clear();}
+            },input,output)) {
+                fresh.identify();
+                PlayerSession.Snapshot s=new PlayerSession(fresh).refresh();
+                assertFalse(s.playing);
+                assertEquals("Northbound",s.title);
+                assertEquals(42000,s.elapsedMs);
+            }
+        }
     }
 }

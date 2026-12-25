@@ -73,7 +73,7 @@ public final class HidFraming {
         return reports;
     }
     public byte[] decode(List<byte[]> reports){
-        if(reports.isEmpty() || reports.size()>259)throw new IllegalArgumentException("report count");
+        if(reports.isEmpty() || reports.size()>4101)throw new IllegalArgumentException("report count");
         ByteArrayOutputStream out=new ByteArrayOutputStream();
         for(int i=0;i<reports.size();i++){
             byte[] report=reports.get(i);
@@ -81,11 +81,16 @@ public final class HidFraming {
             int expected=(i>0?1:0)|(i<reports.size()-1?2:0);
             if(Iap.u(report[1])!=expected)throw new IllegalArgumentException("link sequence");
             out.write(report,2,report.length-2);
-            if(out.size()>1282)throw new IllegalArgumentException("frame too large");
+            if(out.size()>5123)throw new IllegalArgumentException("frame too large");
         }
         byte[] data=out.toByteArray();
-        if(data.length<4 || Iap.u(data[0])!=0x55 || Iap.u(data[1])==0)throw new IllegalArgumentException("unsupported or truncated USB packet");
+        if(data.length<4 || Iap.u(data[0])!=0x55)throw new IllegalArgumentException("unsupported or truncated USB packet");
         int len=Iap.u(data[1])+3;
+        if (len==3) {
+            if (data.length<5) throw new IllegalArgumentException("long USB header");
+            len=5+(Iap.u(data[2])<<8)+Iap.u(data[3]);
+            if (len>4101) throw new IllegalArgumentException("long USB packet");
+        }
         if(data.length<len)throw new IllegalArgumentException("truncated USB packet");
         for(int n=len;n<data.length;n++)if(data[n]!=0)throw new IllegalArgumentException("nonzero HID padding");
         byte[] serial=new byte[len+1];serial[0]=(byte)0xff;System.arraycopy(data,0,serial,1,len);
