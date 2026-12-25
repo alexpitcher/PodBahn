@@ -16,6 +16,13 @@ if [[ ${1:-} == self-test ]]; then
   echo "Python 3 required" >&2; exit 1
 fi
 
+# Refuse a wrong identity before compiling, installing or touching anything.
+pid="${PODBAHN_PID:-1261}"
+[[ $pid =~ ^[0-9a-fA-F]{4}$ ]] || { echo "PODBAHN_PID must be four hex digits" >&2; exit 2; }
+if [[ ${1:-} == switch && $pid != 1261 ]]; then
+  echo "switch is for the iPod Classic (05ac:1261) only; read and basic work for other models" >&2; exit 2
+fi
+
 jdk="${JAVA_HOME:-}"
 studio="/Applications/Android Studio.app/Contents/jbr/Contents/Home"
 if [[ -z $jdk && -d $studio ]]; then jdk="$studio"; fi
@@ -45,6 +52,5 @@ python="$env/bin/python"
 "$python" -c 'import usb,libusb_package,hid' 2>/dev/null ||
   "$python" -m pip install --disable-pip-version-check pyusb==1.3.1 libusb-package==1.0.30.1 hidapi==0.16.0
 
-pid="${PODBAHN_PID:-1261}"
 harness "$pid" "$python" -B scripts/mac/hid_bridge.py "$pid" -- "$python" -B scripts/mac/usb_mode.py "$pid" -- \
   diskutil list external physical -- "$@"

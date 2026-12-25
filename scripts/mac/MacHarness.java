@@ -86,15 +86,22 @@ public final class MacHarness {
     /** The Mac side of the guarded switch that ClassicPort performs on Android. */
     static final class MacPort implements BootSequence.Port {
         private final List<String> bridge, usb, disks;
-        MacPort(List<String> bridge,List<String> usb,List<String> disks) {
-            this.bridge=bridge; this.usb=usb; this.disks=disks;
+        private final int product;
+        MacPort(int product,List<String> bridge,List<String> usb,List<String> disks) {
+            this.product=product; this.bridge=bridge; this.usb=usb; this.disks=disks;
         }
         public void switchAfterEject() throws IOException {
+            if (product!=ClassicSwitch.PRODUCT) throw new IOException("Classic only");
+            String bus=null, address=null;
             List<ClassicSwitch.Config> configs=new ArrayList<>();
             int active=-1;
             for (String line:run(with(usb,"describe"))) {
                 String[] f=line.split(" ");
                 if (f[0].equals("ACTIVE")) active=Integer.parseInt(f[1]);
+                else if (f[0].equals("DEVICE")) {
+                    if (Integer.parseInt(f[1],16)!=product) throw new IOException("device identity changed");
+                    bus=f[2]; address=f[3];
+                }
                 else if (f[0].equals("CONFIG")) configs.add(new ClassicSwitch.Config(Integer.parseInt(f[1])));
                 else if (f[0].equals("INTERFACE")) configs.get(configs.size()-1).interfaces.add(
                     new ClassicSwitch.Interface(num(f,1),num(f,2),num(f,3)));
@@ -111,11 +118,12 @@ public final class MacHarness {
                     if (h.cls==3) { target=c.id; hid=h.id; matches++; break; }
             }
             if (matches!=1) throw new IOException("no single HID configuration");
-            ClassicSwitch.checkDescriptors(ClassicSwitch.PRODUCT,active,target,hid,configs);
+            if (bus==null) throw new IOException("the USB helper did not identify the device");
+            ClassicSwitch.checkDescriptors(product,active,target,hid,configs);
             for (String line:run(disks))
                 if (!line.trim().isEmpty())
                     throw new IOException("an external disk is still attached; eject the iPod and unplug other drives");
-            List<String> result=run(with(usb,"set",String.valueOf(target)));
+            List<String> result=run(with(usb,"set",String.valueOf(target),bus,address,String.valueOf(active)));
             if (result.isEmpty() || !result.get(0).equals("ACTIVE "+target))
                 throw new IOException("switch not confirmed");
             System.out.println("Configuration "+active+" -> "+target);
@@ -149,6 +157,11 @@ public final class MacHarness {
         }
     }
 
+    static int product(String id) throws IOException {
+        if (!id.matches("[0-9a-fA-F]{4}")) throw new IOException("product ID must be four hex digits");
+        return Integer.parseInt(id,16);
+    }
+
     public static void main(String[] args) {
         List<List<String>> parts=new ArrayList<>();
         parts.add(new ArrayList<>());
@@ -159,7 +172,7 @@ public final class MacHarness {
         try {
             if (parts.size()!=4 || parts.get(3).isEmpty()) throw new IOException("use scripts/mac-harness.sh");
             List<String> flags=parts.get(3);
-            session(new MacPort(parts.get(0),parts.get(1),parts.get(2)),flags.get(0),flags);
+            session(new MacPort(product(args[0]),parts.get(0),parts.get(1),parts.get(2)),flags.get(0),flags);
         } catch (IOException | RuntimeException e) {
             System.out.println("FAILED: "+e.getMessage());
             System.exit(1);

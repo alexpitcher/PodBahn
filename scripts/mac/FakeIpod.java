@@ -16,7 +16,7 @@ public final class FakeIpod {
         if (mode.equals("usb")) {
             boolean set=args[1].equals("set");
             System.out.println("ACTIVE "+(set?args[2]:"1"));
-            if (!set) System.out.println("CONFIG 1\nINTERFACE 0 8 6\nENDPOINT 128 2 2 512\nCONFIG 2\n"
+            if (!set) System.out.println("DEVICE 1261 1 4\nCONFIG 1\nINTERFACE 0 8 6\nENDPOINT 128 2 2 512\nCONFIG 2\n"
                 +"INTERFACE 1 1 2\nENDPOINT 128 1 9 192\nINTERFACE 2 3 0\nENDPOINT 128 3 3 64");
             return;
         }
