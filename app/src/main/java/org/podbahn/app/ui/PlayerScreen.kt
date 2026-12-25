@@ -129,7 +129,8 @@ private fun Brand(modifier: Modifier = Modifier) {
         Image(painterResource(R.drawable.ic_podbahn), null, Modifier.size(44.dp))
         Column {
             Text("PodBahn", color = Ink, fontWeight = FontWeight.SemiBold, fontSize = 24.sp, maxLines = 1)
-            Text("DEMO · NO AUDIO", color = Muted, fontSize = 11.sp, letterSpacing = 1.sp, maxLines = 1)
+            // Wraps at large text sizes; "no audio" must not be cut off.
+            Text("DEMO · NO AUDIO", color = Muted, fontSize = 11.sp, letterSpacing = 1.sp)
         }
     }
 }

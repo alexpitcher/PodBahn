@@ -16,6 +16,11 @@ adb shell am instrument -w -r -e class org.podbahn.app.CarMediaTest \
   | tee emulator-evidence/media-test.txt
 grep -Eq '^OK \([0-9]+ tests?\)' emulator-evidence/media-test.txt
 
+adb shell am instrument -w -r -e class org.podbahn.app.PlayerStateTest \
+  org.podbahn.app.test/androidx.test.runner.AndroidJUnitRunner \
+  | tee emulator-evidence/state-test.txt
+grep -Eq '^OK \(1 test\)' emulator-evidence/state-test.txt
+
 collect_screenshots() {
   local mode="$1"
   for name in diagnostics player-paused player-playing next-track library-tracks library-albums library-album-tracks selected-track returned failure; do
