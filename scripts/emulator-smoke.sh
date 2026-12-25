@@ -12,7 +12,7 @@ adb shell settings put system user_rotation 0
 adb shell am instrument -w -r -e class org.podbahn.app.CarMediaTest \
   org.podbahn.app.test/androidx.test.runner.AndroidJUnitRunner \
   | tee emulator-evidence/media-test.txt
-grep -Eq '^OK \(1 test\)' emulator-evidence/media-test.txt
+grep -Eq '^OK \([0-9]+ tests?\)' emulator-evidence/media-test.txt
 
 collect_screenshots() {
   local mode="$1"

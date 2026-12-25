@@ -22,6 +22,12 @@ public final class PlayerSession {
             this.index=index;this.title=title;this.artist=artist;this.album=album;
         }
     }
+    /** GetCurrentPlayingTrackIndex answers -1 when nothing is queued. */
+    static final long NO_TRACK=0xffffffffL;
+    /** The queue moved during every attempt. Read again later. */
+    static final class Unsettled extends java.io.IOException {
+        Unsettled() { super("track changed during refresh"); }
+    }
     private final Transport transport;
     public PlayerSession(Transport transport){this.transport=transport;}
     private byte[] read(int cmd,int minimum,byte[] request)throws java.io.IOException{
@@ -43,6 +49,12 @@ public final class PlayerSession {
         // Avoid presenting title/artist from a track that changed mid-query.
         for(int attempt=0;attempt<2;attempt++){
             long i=Iap.number(read(Iap.POSITION,4,Iap.command(Iap.POSITION)),3);
+            if(i==NO_TRACK) {
+                // There is no record to query, and play time fields are meaningless.
+                int idle=Iap.u(read(Iap.STATUS,9,Iap.command(Iap.STATUS))[11]);
+                if(idle>2) throw new java.io.IOException("unknown playback state");
+                return new Snapshot(i,0,0,"","","",idle==1);
+            }
             String t=metadata(Iap.TITLE,i),a=metadata(Iap.ARTIST,i),b=metadata(Iap.ALBUM,i);
             byte[] status=read(Iap.STATUS,9,Iap.command(Iap.STATUS));
             long end=Iap.number(read(Iap.POSITION,4,Iap.command(Iap.POSITION)),3);
@@ -52,7 +64,7 @@ public final class PlayerSession {
             if(state>2) throw new java.io.IOException("unknown playback state");
             return new Snapshot(i,duration,Math.min(duration,elapsed),t,a,b,state==1);
         }
-        throw new java.io.IOException("track changed during refresh");
+        throw new Unsettled();
     }
     public synchronized void control(int control)throws java.io.IOException{
         if(control!=Iap.TOGGLE && control!=Iap.NEXT && control!=Iap.PREVIOUS) throw new IllegalArgumentException("unsupported control");

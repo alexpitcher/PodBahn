@@ -92,6 +92,9 @@ final class CarSource implements AutoCloseable {
             } else if (cmd!=0) player.control(cmd);
             refresh();
             updateRoute();
+        } catch (CarLink.Refused | PlayerSession.Unsettled ex) {
+            // The link is intact. Keep the last published state; the next poll reads again.
+            android.util.Log.i("PodBahn",ex.getMessage());
         } catch (IOException | RuntimeException ex) { failure=ex; close(); }
     }
     private PlayerSession.Snapshot refresh() throws IOException {
