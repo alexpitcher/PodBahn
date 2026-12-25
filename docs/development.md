@@ -104,3 +104,13 @@ python scripts/replay.py detach-during-skip
 ```
 
 The traffic is synthetic. It was not captured from an iPod and says nothing about what a real one sends.
+
+## USB layout matrix
+
+`app/src/test/resources/usb/matrix.txt` holds hypothetical descriptor layouts with the expected decisions. The Python probe and the Java classes read the same file; this compares them and writes `build/usb-matrix.md`:
+
+```powershell
+python scripts/usb_matrix.py
+```
+
+A "candidate" is a layout that advertises control and capture. It does not permit a switch, which `ClassicSwitch` decides separately.

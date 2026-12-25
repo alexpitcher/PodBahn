@@ -140,6 +140,7 @@ public final class MainActivity extends ComponentActivity {
             CarUsbProfile profile=new CarUsbProfile();
             for (int i=0; i<cfg.getInterfaceCount(); i++) {
                 UsbInterface iface=cfg.getInterface(i);
+                profile.seeInterface(iface.getInterfaceClass());
                 for (int j=0; j<iface.getEndpointCount(); j++) {
                     UsbEndpoint ep=iface.getEndpoint(j);
                     profile.inspect(iface.getId(), iface.getAlternateSetting(), iface.getInterfaceClass(),
