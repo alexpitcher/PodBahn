@@ -45,19 +45,23 @@ final class CarSource implements AutoCloseable {
         focus=new AudioFocusRequest.Builder(AudioManager.AUDIOFOCUS_GAIN)
             .setAudioAttributes(UsbPcm.attributes())
             .setOnAudioFocusChangeListener(change -> {
-                if (change<0) {
-                    // Silence immediately even if the worker is waiting for a USB reply.
-                    stopAudio();
-                    worker.postAtFrontOfQueue(() -> {
-                        runCommand(11);
-                        close();
-                    });
+                if (change==AudioManager.AUDIOFOCUS_GAIN) {
+                    worker.post(this::endInterruption);
+                    return;
                 }
+                // Silence immediately even if the worker is waiting for a USB reply.
+                stopAudio();
+                if (change==AudioManager.AUDIOFOCUS_LOSS) worker.postAtFrontOfQueue(() -> {
+                    runCommand(11);
+                    close();
+                });
+                else worker.postAtFrontOfQueue(this::beginInterruption);
             },new Handler(android.os.Looper.getMainLooper())).build();
         media=new MediaSession(context,"PodBahn USB");
         media.setCallback(new MediaSession.Callback() {
-            @Override public void onPlay() { runCommand(10); }
-            @Override public void onPause() { runCommand(11); }
+            // During an interruption, only remember what to do when it ends.
+            @Override public void onPlay() { if (interrupted) resumeAfter=true; else runCommand(10); }
+            @Override public void onPause() { if (interrupted) resumeAfter=false; else runCommand(11); }
             @Override public void onSkipToNext() { runCommand(Iap.NEXT); }
             @Override public void onSkipToPrevious() { runCommand(Iap.PREVIOUS); }
             @Override public void onStop() { runCommand(11); close(); }
@@ -88,6 +92,21 @@ final class CarSource implements AutoCloseable {
     };
     private static final int MAX_MISSED_POLLS=5;
     private int misses;
+    private boolean interrupted, resumeAfter, playing;
+    /** A prompt or call. Pause, keep the session, and resume only what was playing. */
+    private void beginInterruption() {
+        if (closed || interrupted) return;
+        interrupted=true; // First, so this read cannot reopen the audio route.
+        runCommand(0);
+        resumeAfter=playing;
+        if (playing) runCommand(11);
+    }
+    private void endInterruption() {
+        if (closed || !interrupted) return;
+        interrupted=false;
+        audio.rebuild(); // The stopped recorder is never reused.
+        runCommand(resumeAfter?10:0);
+    }
     private void runCommand(int cmd) {
         if (closed || !focused) return;
         try {
@@ -107,6 +126,7 @@ final class CarSource implements AutoCloseable {
     }
     private PlayerSession.Snapshot refresh() throws IOException {
         PlayerSession.Snapshot s=player.refresh();
+        playing=s.playing;
         media.setMetadata(new MediaMetadata.Builder()
             .putString(MediaMetadata.METADATA_KEY_TITLE,s.title)
             .putString(MediaMetadata.METADATA_KEY_ARTIST,s.artist)
@@ -132,7 +152,7 @@ final class CarSource implements AutoCloseable {
     private float gain;
     private final PcmRoute audio;
     private void updateRoute() throws IOException {
-        if (focused && !closed && input!=null) audio.apply(link.effectiveRate(),gain);
+        if (focused && !closed && !interrupted && input!=null) audio.apply(link.effectiveRate(),gain);
     }
     boolean receivedPcm() { return audio.received(); }
     private void stopAudio() { audio.stop(); }

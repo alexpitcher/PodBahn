@@ -107,6 +107,30 @@ public class CarMediaTest {
             assertNull(source.failure());
         });
     }
+    private void interrupt(Context context,Runnable during) {
+        AudioManager audio=context.getSystemService(AudioManager.class);
+        AudioFocusRequest prompt=new AudioFocusRequest.Builder(AudioManager.AUDIOFOCUS_GAIN_TRANSIENT)
+            .setOnAudioFocusChangeListener(change -> { }).build();
+        assertEquals(AudioManager.AUDIOFOCUS_REQUEST_GRANTED,audio.requestAudioFocus(prompt));
+        try { during.run(); } finally { audio.abandonAudioFocusRequest(prompt); }
+    }
+    @Test public void briefFocusLossPausesThenResumes() throws Exception {
+        session(new Peer(),(context,p,source,controller)->{
+            controller.getTransportControls().play();
+            await(controller,PlaybackState.STATE_PLAYING,"Northbound");
+            interrupt(context,()->await(controller,PlaybackState.STATE_PAUSED,"Northbound"));
+            await(controller,PlaybackState.STATE_PLAYING,"Northbound");
+            assertFalse(p.closed);
+        });
+    }
+    @Test public void briefFocusLossDoesNotStartAPausedDevice() throws Exception {
+        session(new Peer(),(context,p,source,controller)->{
+            interrupt(context,()->SystemClock.sleep(1000));
+            SystemClock.sleep(2500);
+            assertEquals(PlaybackState.STATE_PAUSED,controller.getPlaybackState().getState());
+            assertFalse(p.closed);
+        });
+    }
     @Test public void losingAudioFocusReleasesTheDevice() throws Exception {
         session(new Peer(),(context,p,source,controller)->{
             AudioManager audio=context.getSystemService(AudioManager.class);
