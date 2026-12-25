@@ -2,10 +2,11 @@ package org.podbahn.app;
 
 import android.content.Context;
 import android.hardware.usb.*;
-import android.os.Environment;
 import android.os.storage.StorageManager;
 import android.os.storage.StorageVolume;
 import java.io.IOException;
+import java.util.ArrayList;
+import java.util.List;
 
 /** Instrumentation-only use. Never unmount disks, detach drivers or match a different device. */
 final class ClassicPort implements BootSequence.Port {
@@ -40,41 +41,37 @@ final class ClassicPort implements BootSequence.Port {
             throw new IOException("warmup interrupted",e);
         }
     }
+    private static ClassicSwitch.Config describe(UsbConfiguration cfg) {
+        ClassicSwitch.Config result=new ClassicSwitch.Config(cfg.getId());
+        for (int i=0;i<cfg.getInterfaceCount();i++) {
+            UsbInterface h=cfg.getInterface(i);
+            ClassicSwitch.Interface out=new ClassicSwitch.Interface(h.getId(),h.getInterfaceClass(),h.getInterfaceSubclass());
+            for (int j=0;j<h.getEndpointCount();j++) {
+                UsbEndpoint ep=h.getEndpoint(j);
+                out.endpoints.add(new ClassicSwitch.Endpoint(ep.getDirection(),ep.getType(),ep.getAttributes(),ep.getMaxPacketSize()));
+            }
+            result.interfaces.add(out);
+        }
+        return result;
+    }
     public void switchAfterEject() throws IOException {
         check();
-        if (device.getProductId()!=0x1261 || config<=0) throw new IOException("Classic only");
+        if (device.getProductId()!=ClassicSwitch.PRODUCT || config<=0) throw new IOException("Classic only");
         UsbDeviceConnection usb=manager.openDevice(device);
         try {
             if (usb==null) throw new IOException("cannot inspect active mode");
             UsbHidProbe probe=new UsbHidProbe((t,r,v,i,b,ms)->usb.controlTransfer(t,r,v,i,b,b.length,ms));
             int active=probe.activeConfiguration();
-            boolean disk=false, input=false, capture=false;
+            List<ClassicSwitch.Config> configs=new ArrayList<>();
             UsbConfiguration target=null;
             for (int k=0;k<device.getConfigurationCount();k++) {
                 UsbConfiguration cfg=device.getConfiguration(k);
                 if (cfg.getId()==config) target=cfg;
-                for (int i=0;i<cfg.getInterfaceCount();i++) {
-                    UsbInterface h=cfg.getInterface(i);
-                    int cls=h.getInterfaceClass();
-                    if (cfg.getId()==active && cls==8) disk=true;
-                    if (cfg.getId()!=config) continue;
-                    if (cls==8) throw new IOException("storage in target");
-                    for (int j=0;j<h.getEndpointCount();j++) {
-                        UsbEndpoint ep=h.getEndpoint(j);
-                        if (ep.getDirection()!=128 || ep.getMaxPacketSize()==0) continue;
-                        if (h.getId()==iface && cls==3 && ep.getType()==3) input=true;
-                        if (cls==1 && h.getInterfaceSubclass()==2 && ep.getType()==1 &&
-                                (ep.getAttributes()&48)!=16) capture=true;
-                    }
-                }
+                configs.add(describe(cfg));
             }
-            if (active<=0 || active==config || !disk || target==null || !input || !capture)
-                throw new IOException("unexpected source or target configuration");
-            for (StorageVolume vol:context.getSystemService(StorageManager.class).getStorageVolumes()) {
-                if (vol.isRemovable() && !Environment.MEDIA_UNMOUNTED.equals(vol.getState()) &&
-                        !Environment.MEDIA_REMOVED.equals(vol.getState()))
-                    throw new IOException("removable storage still present or busy");
-            }
+            ClassicSwitch.checkDescriptors(device.getProductId(),active,config,iface,configs);
+            for (StorageVolume vol:context.getSystemService(StorageManager.class).getStorageVolumes())
+                if (vol.isRemovable()) ClassicSwitch.checkRemovableVolume(vol.getState());
             if (probe.activeConfiguration()!=active || !usb.setConfiguration(target) ||
                     probe.activeConfiguration()!=config)
                 throw new IOException("switch not confirmed; refresh USB report");
