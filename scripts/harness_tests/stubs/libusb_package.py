@@ -7,6 +7,7 @@ Every configuration write is appended to the log.
 """
 import json
 import os
+import time
 
 
 class Endpoint:
@@ -42,6 +43,8 @@ class Device:
         with open(self.log, "a", encoding="utf-8") as log:
             log.write(f"{value}\n")
         self.active = value
+        if self.spec.get("hang_on_set"):
+            time.sleep(60)
 
 
 def find(find_all=False, idVendor=None, idProduct=None):

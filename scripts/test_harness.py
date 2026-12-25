@@ -10,6 +10,7 @@ import shutil
 import subprocess
 import sys
 import tempfile
+import time
 import unittest
 from pathlib import Path
 
@@ -219,6 +220,98 @@ class ClassicOnly(Compiled):
                 self.expect(result, 2, text)
                 self.assertFalse((Path(self.case.name) / "podbahn").exists())
                 self.assertEqual([], self.writes())
+
+
+def alive(pid):
+    if os.name != "nt":
+        try:
+            os.kill(pid, 0)
+            return True
+        except OSError:
+            return False
+    import ctypes  # os.kill would terminate the process on Windows.
+    kernel = ctypes.windll.kernel32
+    handle = kernel.OpenProcess(0x1000, False, pid)
+    if not handle:
+        return False
+    code = ctypes.c_ulong()
+    kernel.GetExitCodeProcess(handle, ctypes.byref(code))
+    kernel.CloseHandle(handle)
+    return code.value == 259
+
+
+class Deadlines(Compiled):
+    LIMIT = "-Dpodbahn.helper.ms=3000"
+
+    def setUp(self):
+        self.case = tempfile.TemporaryDirectory(dir=self.work.name)
+        self.addCleanup(self.case.cleanup)
+        self.log = Path(self.case.name) / "helper.log"
+
+    def run_harness(self, fault=None, *action, disk="none", usb=None, env=None):
+        fake = [self.java, "-cp", str(self.out), "org.podbahn.app.FakeIpod"]
+        bridge = [*fake, "ok"]
+        if fault:
+            bridge = [sys.executable, str(HARNESS_TESTS / "fault_helper.py"), fault, str(self.log),
+                      "::", *bridge]
+        command = [self.java, self.LIMIT, "-cp", str(self.out), "org.podbahn.app.MacHarness", "1261",
+                   *bridge, "--", *(usb or [*fake, "usb"]), "--",
+                   sys.executable, str(HARNESS_TESTS / "fake_diskutil.py"), disk, "--",
+                   *(action or ["basic"])]
+        started = time.monotonic()
+        result = subprocess.run(command, capture_output=True, text=True, timeout=60, env=env)
+        self.assertLess(time.monotonic() - started, 30, "a wait was not bounded")
+        return result
+
+    def lines(self):
+        return self.log.read_text(encoding="utf-8").split("\n")
+
+    def assert_reaped(self):
+        self.assertFalse(alive(int(self.lines()[0])), "helper left running")
+
+    def assert_fresh_run_works(self):
+        self.expect(self.run_harness(), 0, "Simple Remote version")
+
+    def test_version_line_followed_by_failure_is_a_failure(self):
+        result = self.run_harness("die-after-version", "basic", "--power")
+        self.assertIn("Simple Remote version", result.stdout)
+        self.expect(result, 1, "FAILED")
+        with self.assertRaises(AssertionError):
+            self.expect(result, 0, "Simple Remote version")
+
+    def test_hung_startup(self):
+        self.expect(self.run_harness("hang-start"), 1, "did not answer")
+        self.assert_reaped()
+        self.assert_fresh_run_works()
+
+    def test_hung_write_is_not_repeated(self):
+        self.expect(self.run_harness("hang-reply"), 1, "did not answer")
+        self.assertEqual(1, sum(line.startswith("W ") for line in self.lines()))
+        self.assert_reaped()
+        self.assert_fresh_run_works()
+
+    def test_early_end_of_output(self):
+        self.expect(self.run_harness("eof"), 1, "helper stopped")
+        self.assert_reaped()
+        self.assert_fresh_run_works()
+
+    def test_large_stderr_does_not_stall(self):
+        result = self.run_harness("stderr-flood")
+        self.expect(result, 0, "Simple Remote version")
+        self.assertLess(len(result.stderr), 100_000)
+
+    def test_hung_disk_check(self):
+        self.expect(self.run_harness(None, "switch", "--ejected", disk="hang"), 1, "did not answer")
+
+    def test_hung_switch_is_written_once(self):
+        stub = Path(self.case.name) / "stub.json"
+        writes = Path(self.case.name) / "writes.log"
+        stub.write_text(json.dumps({"finds": [[dict(CLASSIC, hang_on_set=True)]], "log": str(writes)}),
+                        encoding="utf-8")
+        env = dict(os.environ, PYTHONPATH=str(STUBS), PYTHONDONTWRITEBYTECODE="1", PODBAHN_STUB=str(stub))
+        usb = [sys.executable, str(MAC / "usb_mode.py"), "1261"]
+        self.expect(self.run_harness(None, "switch", "--ejected", usb=usb, env=env), 1, "did not answer")
+        self.assertEqual(["2"], writes.read_text().split())
 
 
 if __name__ == "__main__":
