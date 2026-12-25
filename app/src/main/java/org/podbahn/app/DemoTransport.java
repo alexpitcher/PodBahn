@@ -41,6 +41,8 @@ public final class DemoTransport implements PlayerSession.Transport {
             case Iap.CONTROL:
                 if(p.length!=4)return ack(cmd,4);
                 switch(Iap.u(p[3])){
+                    case 10:playing=true;break;
+                    case 11:playing=false;break;
                     case Iap.TOGGLE:if(elapsed>=duration())elapsed=0;playing=!playing;break;
                     case Iap.NEXT:index=(index+1)%TITLES.length;elapsed=0;break;
                     case Iap.PREVIOUS:index=(index+TITLES.length-1)%TITLES.length;elapsed=0;break;

@@ -8,6 +8,12 @@ adb shell wm density 160
 adb shell settings put system accelerometer_rotation 0
 adb shell settings put system user_rotation 0
 
+# Keep real-device tests opt-in. This class uses only an in-process HID peer.
+adb shell am instrument -w -r -e class org.podbahn.app.CarMediaTest \
+  org.podbahn.app.test/androidx.test.runner.AndroidJUnitRunner \
+  | tee emulator-evidence/media-test.txt
+grep -Eq '^OK \(1 test\)' emulator-evidence/media-test.txt
+
 collect_screenshots() {
   local mode="$1"
   for name in diagnostics player-paused player-playing next-track library-tracks library-albums library-album-tracks selected-track returned failure; do

@@ -28,6 +28,7 @@ final class CarSource implements AutoCloseable {
     private boolean registered, closed, focused;
     private volatile UsbPcm pcm;
     private volatile Exception failure;
+    MediaSession.Token token() { return media.getSessionToken(); }
     Exception failure() { return failure; }
 
     CarSource(Context context, Handler worker, UsbDevice device, CarLink link) {
@@ -60,7 +61,7 @@ final class CarSource implements AutoCloseable {
         if (closed || registered || !worker.getLooper().isCurrentThread())
             throw new IllegalStateException("select once on source worker");
         try {
-            ContextCompat.registerReceiver(context,detach,new IntentFilter(UsbManager.ACTION_USB_DEVICE_DETACHED),
+            if (device!=null) ContextCompat.registerReceiver(context,detach,new IntentFilter(UsbManager.ACTION_USB_DEVICE_DETACHED),
                 null,worker,ContextCompat.RECEIVER_NOT_EXPORTED);
             registered=true;
             link.identify(requestedRate);
@@ -128,7 +129,7 @@ final class CarSource implements AutoCloseable {
         if (closed) return;
         closed=true;
         worker.removeCallbacks(poll);
-        if (registered) context.unregisterReceiver(detach);
+        if (registered && device!=null) context.unregisterReceiver(detach);
         if (focused) manager.abandonAudioFocusRequest(focus);
         media.release();
         try { link.close(); } catch (IOException e) { failure=e; }
