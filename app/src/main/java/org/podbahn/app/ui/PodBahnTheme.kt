@@ -33,6 +33,6 @@ fun PodBahnTheme(content: @Composable () -> Unit) {
             error = Color(0xFFFFB4AB)
         )
     ) {
-        ProvideTextStyle(TextStyle(fontFamily = FontFamily(Font(R.font.arimo)), letterSpacing = (-0.25).sp), content)
+        ProvideTextStyle(TextStyle(fontFamily = FontFamily(Font(R.font.arimo)), letterSpacing = 0.sp), content)
     }
 }

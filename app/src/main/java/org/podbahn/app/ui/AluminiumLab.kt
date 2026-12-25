@@ -122,7 +122,7 @@ fun AluminiumLab(exit:()->Unit) {
                             verticalArrangement=Arrangement.spacedBy(4.dp)) {
                             Text(artists[selected],fontSize=20.sp,color=Color(0xffb9babc),fontWeight=FontWeight.Medium)
                             Text(if(track==0) songs[selected] else "After Hours",fontSize=34.sp,
-                                letterSpacing=(-0.8).sp,color=Color.White,fontWeight=FontWeight.Bold,
+                                letterSpacing=(-0.4).sp,color=Color.White,fontWeight=FontWeight.Bold,
                                 style=titleShadow())
                             Text(albums[selected],fontSize=19.sp,color=Color(0xffb9babc))
                         }

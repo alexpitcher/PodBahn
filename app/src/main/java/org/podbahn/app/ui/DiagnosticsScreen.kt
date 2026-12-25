@@ -48,9 +48,9 @@ fun DiagnosticsScreen(state: DiagnosticsState, onPreview: () -> Unit, onRefresh:
     BoxWithConstraints(modifier.fillMaxSize().background(Color.Black).safeDrawingPadding()) {
         val landscape = maxWidth > maxHeight
         Column(Modifier.fillMaxSize()) {
-            Row(Modifier.fillMaxWidth().background(BarMetal).padding(horizontal = 10.dp), verticalAlignment = Alignment.CenterVertically) {
+            Row(Modifier.fillMaxWidth().background(BarMetal).seam().padding(horizontal = 10.dp), verticalAlignment = Alignment.CenterVertically) {
                 Brand("USB DIAGNOSTICS", Modifier.weight(1f))
-                AluTab("Player preview  ›", "player-preview", height = 76.dp, action = onPreview)
+                AluTab("Player preview", "player-preview", height = 76.dp, action = onPreview)
             }
             Column(Modifier.weight(1f).fillMaxWidth().background(BodyMetal).padding(16.dp),
                 verticalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -85,10 +85,10 @@ private fun Well(title: String, paper: Color, modifier: Modifier, content: @Comp
 @Composable
 private fun DevicesPanel(state: DiagnosticsState, onRefresh: () -> Unit, modifier: Modifier) {
     Column(modifier, verticalArrangement = Arrangement.spacedBy(10.dp)) {
-        Well("Devices", IndexPaper, Modifier.weight(1f).fillMaxWidth()) {
+        Well("Devices", Color(0xff0b0c0e), Modifier.weight(1f).fillMaxWidth()) {
             if (state.devices.isEmpty()) Column(Modifier.padding(16.dp), verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                Text("No Apple USB device detected.", color = IndexInk, fontWeight = FontWeight.Medium)
-                Text("Connect an iPod using a data cable.", color = Color.DarkGray, fontSize = 15.sp)
+                Text("No Apple USB device detected.", color = Ink, fontWeight = FontWeight.Medium)
+                Text("Connect an iPod using a data cable.", color = Muted, fontSize = 15.sp)
             }
             state.devices.forEach { device ->
                 Row(Modifier.fillMaxWidth().heightIn(min = 76.dp).background(IndexRow)
@@ -98,7 +98,7 @@ private fun DevicesPanel(state: DiagnosticsState, onRefresh: () -> Unit, modifie
                         Text(device.title, color = IndexInk, fontSize = 18.sp, fontWeight = FontWeight.Medium)
                         Text(device.detail, color = Color.DarkGray, fontSize = 15.sp)
                     }
-                    Text("›", color = IndexInk, fontSize = 30.sp)
+                    Chevron(Way.RIGHT, IndexDetail)
                 }
             }
         }
