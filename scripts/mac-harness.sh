@@ -8,6 +8,14 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
+if [[ ${1:-} == self-test ]]; then
+  # The offline checks are portable Python; see scripts/test_harness.py.
+  for python_cmd in python3 python; do
+    if "$python_cmd" -c 'import sys' >/dev/null 2>&1; then exec "$python_cmd" -B scripts/test_harness.py; fi
+  done
+  echo "Python 3 required" >&2; exit 1
+fi
+
 jdk="${JAVA_HOME:-}"
 studio="/Applications/Android Studio.app/Contents/jbr/Contents/Home"
 if [[ -z $jdk && -d $studio ]]; then jdk="$studio"; fi
@@ -18,30 +26,14 @@ app=app/src/main/java/org/podbahn/app
 
 rm -rf "$out"
 mkdir -p "$out"
-"$javac" -d "$out" \
-  "$app"/{Iap,HidFraming,HidReportLayout,CarLink,CarLibrary,PlayerSession,AccessoryAuth,BootSequence,ClassicSwitch,DemoTransport}.java \
-  scripts/mac/MacHarness.java scripts/mac/FakeIpod.java
+files=()
+while read -r name; do files+=("$app/${name%$'\r'}.java"); done < scripts/mac/sources.txt
+
+"$javac" -d "$out" "${files[@]}" scripts/mac/MacHarness.java scripts/mac/FakeIpod.java
 
 harness() { "$java" -cp "$out" org.podbahn.app.MacHarness "$@"; }
 
-self_test() {
-  local fake=("$java" -cp "$out" org.podbahn.app.FakeIpod) output
-  try() { # expected-text ipod-mode disk-argument action...
-    local want="$1" mode="$2" disk="$3"; shift 3
-    output="$(harness 1261 "${fake[@]}" "$mode" -- "${fake[@]}" usb -- "${fake[@]}" disks $disk -- "$@" || true)"
-    grep -qF -- "$want" <<<"$output" || { printf 'FAIL: %s\n%s\n' "$*: expected $want" "$output"; return 1; }
-  }
-  try "Simple Remote version" ok "" basic --power --next
-  try "Configuration 1 -> 2" ok "" switch --ejected
-  try "eject the iPod" ok "" switch
-  try "external disk is still attached" ok busy switch --ejected
-  try "Now playing #0" ok "" read
-  try "AUTH_REQUIRED" auth "" basic
-  echo "Mac harness self-test OK"
-}
-
 case "${1:-}" in
-  self-test) self_test; exit ;;
   switch|basic|read) ;;
   *) sed -n "2,7p" "$0"; exit 2 ;;
 esac
