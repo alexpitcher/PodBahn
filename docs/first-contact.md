@@ -66,3 +66,11 @@ USB config 7 (active unknown) HID-IN(if=4,alt=2,ep=0x81) AudioStreaming-IN(if=5,
 | Both control and capture appear | Record the report. Continue on a physical Android host when available. |
 
 The [probe](../scripts/ipod_probe.py) omits serial strings and music metadata. The terminal also shows local paths and package messages. Review any shared output and omit your username and unrelated devices. The USB cable connects to the Mac in this test. Starting an emulator does not establish that Android owns that connection.
+
+## Checking captured output
+
+[preflight.py](../scripts/preflight.py) reads saved command output and names the first unmet stage with one next step. It probes and changes nothing, so it also runs on Windows. Its header lists the input keys. Home-folder names, serial numbers and titles are removed from the report; read it before sharing all the same.
+
+```powershell
+python scripts/preflight.py captured.json
+```

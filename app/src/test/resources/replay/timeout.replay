@@ -1,0 +1,10 @@
+# No version reply within the four second transaction budget.
+podbahn-replay 1
+report 1 16
+do identify
+> 01 00 55 03 00 01 04 f8 00 00 00 00 00 00 00 00
+> 01 00 55 03 00 0f 04 ea 00 00 00 00 00 00 00 00
++ 4001
+= error iAP transaction expired
+do state
+= state CLOSED

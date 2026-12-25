@@ -20,6 +20,8 @@ final class CarLink implements PlayerSession.Transport, Closeable {
     enum State { NEW, IDENTIFYING, REMOTE, AUTH_REQUIRED, CLOSED }
     private final Reports io;
     private final HidFraming input, output;
+    /** Transaction deadlines only. Replay tests supply virtual time. */
+    java.util.function.LongSupplier nanos=System::nanoTime;
     private volatile State state = State.NEW;
     private int version;
     private boolean dirty;
@@ -69,7 +71,7 @@ final class CarLink implements PlayerSession.Transport, Closeable {
         return changed;
     }
     private int remaining(long end) throws IOException {
-        long left = end - System.nanoTime();
+        long left = end - nanos.getAsLong();
         if (left <= 0 || Thread.currentThread().isInterrupted())
             throw new java.net.SocketTimeoutException("iAP transaction expired");
         return (int)Math.max(1, TimeUnit.NANOSECONDS.toMillis(left));
@@ -99,7 +101,7 @@ final class CarLink implements PlayerSession.Transport, Closeable {
         if (state != State.NEW) throw new IOException("already identified");
         state = State.IDENTIFYING;
         try {
-            long end = System.nanoTime() + TimeUnit.SECONDS.toNanos(4);
+            long end = nanos.getAsLong() + TimeUnit.SECONDS.toNanos(4);
             // Legacy Identify has no mandatory ACK. Verify the extended lingo separately.
             advertised=rate;
             basic=simple;
@@ -189,7 +191,7 @@ final class CarLink implements PlayerSession.Transport, Closeable {
     synchronized void request(byte[] frame, Collector sink) throws IOException {
         if (state!=State.REMOTE) throw new IOException("no remote session");
         try {
-            long end = System.nanoTime()+TimeUnit.SECONDS.toNanos(8);
+            long end = nanos.getAsLong()+TimeUnit.SECONDS.toNanos(8);
             send(frame,end);
             collect(end,sink);
         } catch (Iap.Rejected no) {
@@ -204,7 +206,7 @@ final class CarLink implements PlayerSession.Transport, Closeable {
     }
     synchronized void press(Key key) throws IOException {
         if (state!=State.REMOTE || !basic) throw new IOException("simple remote not selected");
-        long end=System.nanoTime()+TimeUnit.SECONDS.toNanos(2);
+        long end=nanos.getAsLong()+TimeUnit.SECONDS.toNanos(2);
         try {
             send(Iap.frame(2,0,key.mask),end);
             send(Iap.frame(2,0,0),end);

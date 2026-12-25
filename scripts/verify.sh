@@ -3,11 +3,15 @@
 set -euo pipefail
 cd "$(dirname "$0")/.."
 bash -n scripts/first-contact.sh
+bash -n scripts/mac-emulator.sh
 # Windows ships a python3 store stub that is on PATH but cannot run.
 for python_cmd in python3 python; do
   if "$python_cmd" -c 'import sys; sys.exit(sys.version_info[0] != 3)' >/dev/null 2>&1; then
     "$python_cmd" -B -m unittest discover -s scripts -p test_ipod_probe.py
+    "$python_cmd" -B -m unittest discover -s scripts -p test_preflight.py
     "$python_cmd" -B -m unittest discover -s scripts -p test_usb_matrix.py
+    # Compiles the protocol classes outside Android and runs them against a fake iPod.
+    "$python_cmd" -B scripts/test_harness.py
     break
   fi
 done
