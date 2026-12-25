@@ -50,6 +50,8 @@ final class PcmRoute {
         },"PodBahn PCM");
         thread.start();
     }
+    /** The next apply opens a fresh stream even at the same rate, after joining the old one. */
+    void rebuild() { rate=0; }
     boolean active() { return current!=null; }
     /** Silences at once, from any thread. The stream releases itself. */
     void stop() {
