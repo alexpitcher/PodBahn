@@ -1,0 +1,79 @@
+# Accessory authentication
+
+[Home](../README.md)
+
+## Finding
+iPod nano 2nd generation (MA477, firmware 1.1.3, `05ac:1260`), USB HID, 2026-12-26. Extended Interface requires accessory authentication.
+
+| Sent (payload) | Reply | Meaning |
+|---|---|---|
+| `00 01 04`, then `00 05` | `00 02 07 05` | legacy identify; enter mode: status 7, not authenticated |
+| `00 13` lingoes `01`, options 0, then `00 05` | `00 02 00 13`, `00 27 00`, `00 02 07 05` | same |
+| `00 13` lingoes `11`, options 0 | `00 02 02 13` | refused |
+| `00 13` lingoes `11`, options 2, device ID `0x200` | `00 02 00 13`, `00 14` | iPod asks for authentication info |
+| `00 01 02` (legacy, Simple Remote) | version 1.02 | accepted without authentication |
+
+Lingo versions: general 1.06, simple remote 1.02, display remote 1.04, extended 1.10, digital audio 1.02. Other models, firmware and serial transport are untested. Display Remote commands were not tested.
+
+## Handshake
+`00 13` (options 2) -> ACK -> iPod `00 14` -> certificate `00 15 02 00 section max data`, each section but the last ACKed -> `00 16 00` -> iPod may send `00 27` (answer `00 28`) -> `00 17 challenge[20] retry` -> `00 18 signature` -> `00 19 00`.
+
+Checked against Rockbox `apps/iap/iap-lingo0.c` (the iPod side). Four defects were fixed in `CarLink`: options 1 instead of 2, section ACKs treated as failure, a 4 second limit on the whole exchange, and `00 27` treated as failure.
+
+## Hardware needed
+- A genuine Apple authentication coprocessor, 2.0B or 2.0C, from a donor MFi accessory. It holds its own certificate and key. PodBahn contains neither and does not emulate them.
+- A 3.3 V I2C path from the phone to the chip: a USB-I2C bridge or a microcontroller.
+- A USB hub on the phone, because the iPod and the bridge both need the host port.
+
+## State of the code
+`CoprocessorAuth` implements `AccessoryAuth` over a small `Bus` interface, using the register map in Apple's HomeKit ADK (`HAPMFiHWAuth`). Tested only against a fake chip and a scripted iPod.
+
+Remaining: choose the bridge, implement `Bus` for it, and call `CarLink.configure` from the app (nothing does today). Whether this iPod accepts a given chip is unknown until tried.
+
+## Route without a chip: dock serial (untested on hardware)
+The dock connector also speaks iAP on its serial pins at 19200 8N1. The `arduinaap` library browses the library and controls playback this way ("Advanced Remote") with no authentication; its mode switch `00 01 04` is what `CarLink` already sends when there is no provider. Audio comes from the dock's analogue line-out.
+
+`SerialReports` carries `CarLink` over a UART supplied by the platform. Tested only against a scripted line. Remaining: an Android USB-serial `Uart`, connecting it in the app, and playback without USB audio.
+
+Parts: 30-pin dock breakout cable, 3.3 V USB-serial adapter, accessory-identify resistor, lead from line-out to the head unit's aux input. Confirm the pinout and resistor value against the breakout's documentation before wiring.
+
+## Test log for 26 December 2026
+
+The target is native browsing and playback on stock firmware. The nano switched USB modes repeatedly without rebooting through usbipd-win and WSL Ubuntu. Full library control over USB HID remains blocked at authentication on this unit. No result here establishes how a stock Classic or mini behaves.
+
+### Host and device observations
+
+| Path | Observed result |
+|---|---|
+| Windows and VMware | Earlier WinUSB attempts failed to select configuration 2. The VMware and composite driver attempts also failed to establish a usable session. |
+| Android emulator | The app ran, but USB attachment failed with “Cannot load Android USB Assistant Driver” even after driver installation. The cause remains open. |
+| WSL Ubuntu via usbipd-win | After disk ejection, the nano exposed HID and registered as a USB sound card. One reattach needed extra time. This was a bench experiment. Follow the direct connection and ejection checks in the [car guide](car-usb.md) for Android. |
+| Simple Remote | The device accepted identification and a play/pause request. Playback was never confirmed and the captured audio was silent. |
+| Disk mode | The read-only iTunesDB reader found 123 tracks with titles, paths and durations. This demonstrates metadata access only. The reader is separate from the Android UI and does not handle compressed iTunesCDB files. |
+
+### Selected console output
+
+Times are UTC from the session transcript, rounded down to seconds. These are separate runs. The reply suffix came from temporary diagnostics. Device IDs unique to the unit, local paths, track names and raw captures are omitted.
+
+~~~text
+13:43:08  FAILED: iAP session ended: general command refused: 19
+13:43:26  FAILED: iAP session ended: general command refused: 19 reply=00020213
+13:44:04  FAILED: iAP session ended: report size
+13:45:16  FAILED: iAP session ended: general command refused: 19 reply=00020213
+13:45:41  tracks: ERR command 24 rejected with status 4
+13:57:41  tracks 123 titled 123 artists 92 albums 66 with path 123 timed 123
+13:57:52  OK (3 tests)
+14:03:05  OK (70 tests)
+14:03:05  Ran 31 tests in 32.046s
+14:14:22  OK (2 tests)
+~~~
+
+Command 19 is hexadecimal 0x13. Its status 2 only showed that the identification request was refused. The decisive evidence was the separate status 7 response to Enter Extended Interface, followed in another negotiation by a request for authentication information. The table above records each exchange. The report-size failure and rejected track query do not establish why authentication was needed.
+
+### Software verification and remaining work
+
+The three reader tests, the intermediate 70-test Java run and the two serial tests above overlap with later coverage. The 31-test harness run was separate. An earlier timeout regression led to an eight-second cap per transfer while allowing a longer overall handshake.
+
+For the PR, Gradle 8.13 failed to create the Android unit test task on Java 25. With Java 21, `./gradlew testDebugUnitTest` succeeded (153 tests reported). `python -B -m unittest discover -s scripts` passed 42 tests. These runs used no live iPod.
+
+The next hardware check is to record the stock model, firmware and available interfaces before considering a mode change. Verify library browsing, track selection, playback state and audible output independently. The coprocessor and serial implementations still need platform integration and hardware validation. No firmware changes are planned.

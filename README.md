@@ -31,7 +31,7 @@ Press Return for the baseline, connect the iPod when prompted, wait for detectio
 
 Open the repository root in Android Studio, let Gradle sync, select **app** and run on a landscape emulator. Open **Player preview** for the synthetic library or **Design lab** from the preview for the Cover Flow prototype. Connecting a real iPod does not populate those screens.
 
-The initial target is an Eonon E39X7A at 1024 × 600 and a stock sixth-generation Classic. Android 8.0 is the minimum. The Classic's capacity and firmware should be recorded from the actual unit. Nano 3G, Mini and iPhone 3GS are additional test candidates. The optional storage transition currently recognises only the Classic product ID described in the [USB guide](docs/car-usb.md).
+The initial target is an Eonon E39X7A at 1024 × 600 and a stock sixth-generation Classic. Android 8.0 is the minimum. The Classic's capacity and firmware should be recorded from the actual unit. Nano 3G, Mini and iPhone 3GS are additional test candidates. The optional storage transition checks Apple USB descriptors as described in the [USB guide](docs/car-usb.md). See the [nano 2G test results](docs/authentication.md) for the limits of accessory control.
 
 ## Build and evidence
 

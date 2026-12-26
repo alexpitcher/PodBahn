@@ -77,13 +77,13 @@ final class CarLink implements PlayerSession.Transport, Closeable {
         return (int)Math.max(1, TimeUnit.NANOSECONDS.toMillis(left));
     }
     private void send(byte[] frame, long end) throws IOException {
-        for (byte[] report : output.encode(frame)) io.write(report, remaining(end));
+        for (byte[] report : output.encode(frame)) io.write(report, Math.min(8000,remaining(end)));
     }
     private byte[] receive(long end) throws IOException {
         List<byte[]> fragments = new ArrayList<>();
         int total=0;
         for (int n=0; n<4101; n++) {
-            byte[] r = io.read(remaining(end));
+            byte[] r = io.read(Math.min(8000,remaining(end)));
             if (r == null || r.length < 3 || r.length > 1024) throw new IOException("bad HID length");
             total+=r.length-2;
             if (total>5123) throw new IOException("oversize HID frame");
@@ -101,7 +101,8 @@ final class CarLink implements PlayerSession.Transport, Closeable {
         if (state != State.NEW) throw new IOException("already identified");
         state = State.IDENTIFYING;
         try {
-            long end = nanos.getAsLong() + TimeUnit.SECONDS.toNanos(4);
+            // Certificate transfer and signing take far longer than an ordinary reply.
+            long end = nanos.getAsLong() + TimeUnit.SECONDS.toNanos(provider==null?4:60);
             // Legacy Identify has no mandatory ACK. Verify the extended lingo separately.
             advertised=rate;
             basic=simple;
@@ -109,12 +110,14 @@ final class CarLink implements PlayerSession.Transport, Closeable {
             else {
                 int id=provider==null?0:provider.deviceId();
                 int mask=simple?13:17;
-                send(Iap.frame(0,19,0,0,rate==0?0:4,mask,0,0,0,provider==null?0:1,
+                send(Iap.frame(0,19,0,0,rate==0?0:4,mask,0,0,0,provider==null?0:2, // 2: authenticate immediately (2.0)
+
                     id>>>24,id>>>16&255,id>>>8&255,id&255),end);
                 generalAck(19,end);
                 if (provider!=null && !authenticated) {
                     collect(end, f -> { throw new IOException("authentication incomplete"); },true);
                 }
+                if (provider!=null) end = nanos.getAsLong() + TimeUnit.SECONDS.toNanos(4);
                 if (!simple) {
                     send(Iap.frame(0,5),end);
                     generalAck(5,end);
@@ -137,6 +140,7 @@ final class CarLink implements PlayerSession.Transport, Closeable {
     private void generalAck(int cmd,long end) throws IOException {
         collect(end, frame -> {
             byte[] p=Iap.payload(frame);
+            if (p.length==8 && p[0]==0 && p[1]==2 && p[2]==6 && p[3]==cmd) return false; // pending
             if (p.length!=4 || p[0]!=0 || p[1]!=2 || p[2]!=0 || p[3]!=cmd)
                 throw new IOException("general command refused: "+cmd);
             return true;
@@ -145,7 +149,15 @@ final class CarLink implements PlayerSession.Transport, Closeable {
     private boolean auth(byte[] p,long end) throws IOException {
         if (p.length<2 || p[0]!=0) return false;
         int cmd=Iap.u(p[1]);
-        if (cmd!=20 && cmd!=22 && cmd!=23 && cmd!=25) return false;
+        // GetAccessoryInfo capabilities: answer that only the capability list itself is offered.
+        if (cmd==39 && provider!=null && p.length>=3 && p[2]==0) {
+            send(Iap.frame(0,40,0,0,0,0,1),end);
+            return true;
+        }
+        // The iPod acknowledges each certificate section except the last.
+        boolean nextSection = cmd==2 && p.length==4 && p[3]==21 && provider!=null && !authenticated;
+        if (cmd!=20 && cmd!=22 && cmd!=23 && cmd!=25 && !nextSection) return false;
+        if (nextSection && p[2]!=0) throw new IOException("authentication rejected");
         if (provider==null) {
             state=State.AUTH_REQUIRED;
             throw new IOException("accessory authentication requested");
@@ -166,7 +178,7 @@ final class CarLink implements PlayerSession.Transport, Closeable {
                 throw new IOException("invalid provider response");
             send(response,end);
             if (cmd==23) signatureSent=true;
-        } else if (cmd==20 || cmd==23) throw new IOException("missing provider response");
+        } else if (cmd==20 || cmd==23 || nextSection) throw new IOException("missing provider response");
         return true;
     }
     private boolean signatureSent;

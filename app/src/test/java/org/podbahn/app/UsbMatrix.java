@@ -44,7 +44,7 @@ final class UsbMatrix {
                     if (h.cls!=3) continue;
                     try {
                         ClassicSwitch.checkSole(devices);
-                        ClassicSwitch.checkDescriptors(ClassicSwitch.PRODUCT,active,target.id,h.id,configs);
+                        ClassicSwitch.checkDescriptors(active,target.id,h.id,configs);
                         allowed.add(String.valueOf(target.id));
                         break;
                     } catch (IOException refused) { /* try the next interface */ }

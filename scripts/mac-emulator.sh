@@ -8,6 +8,7 @@ set -euo pipefail
 cd "$(dirname "$0")/.."
 
 default_sdk="$HOME/Library/Android/sdk"
+[[ -d $default_sdk ]] || default_sdk="$HOME/AppData/Local/Android/Sdk"  # Windows default, via git-bash's $HOME
 sdk="${ANDROID_HOME:-$default_sdk}"
 avd=podbahn-usb
 port=5580
