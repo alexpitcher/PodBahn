@@ -9,8 +9,7 @@ PodBahn acts as a USB host accessory. The iPod owns the queue, database and play
 | Entry | Behaviour | Boundary |
 |---|---|---|
 | [MainActivity](../app/src/main/java/org/podbahn/app/MainActivity.java) | Enumerates Apple USB devices and queries descriptors with permission | No mode changes or playback commands |
-| [Player preview](../app/src/main/java/org/podbahn/app/DemoActivity.kt) | Synthetic metadata and playback through the demo stack | No hardware or audible music |
-| [Design lab](../app/src/main/java/org/podbahn/app/ui/AluminiumLab.kt) | Local artwork and prototype interactions | Independent of the physical library |
+| [Player](../app/src/main/java/org/podbahn/app/LiveController.kt) | The app: one live session per process, and a labelled demo | Tested with a scripted device only |
 | [CarMediaTest](../app/src/androidTest/java/org/podbahn/app/CarMediaTest.java) | Real Android media framework and codecs with an in-process HID peer | Runs on both CI emulators |
 | [CarHardwareTest](../app/src/androidTest/java/org/podbahn/app/CarHardwareTest.java) | Explicit product, configuration, interface and profile selection | Live USB, temporary test session, muted audio |
 

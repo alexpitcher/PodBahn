@@ -10,13 +10,13 @@ Use one record per iPod, firmware, host and port combination. Start with the sto
 
 | Gate | Evidence to retain | Limits |
 |---|---|---|
-| P0 — discovery | App starts empty, sees attachment, handles denial and removes the device after unplug | A charging indicator alone is insufficient. |
+| P0 — discovery | App waits, sees attachment, handles denial and clears the player after unplug | A charging indicator alone is insufficient. |
 | P1 — descriptors | Product ID, configuration values, active state, HID interface and alternate, report sizes, capture candidate | Mark blocked requests as unavailable. The Mac probe supplies only part of this evidence. |
 | P2 — configuration | Verified ejection if needed, active value before and after, permission after rediscovery | If already in the right mode, mark switch unnecessary. The guarded switch is implemented for one Classic product ID only. |
 | P3 — identification | Requested profile, version-query result, explicit refusal or authentication request | A basic reply does not establish Extended Interface support. |
 | P4 — control and browsing | Known track state, observed response to a deliberate Next press, separate metadata and album query results | Report each independently. A successful write cannot prove that a track changed. |
-| P5 — audio | Rate requested, USB route verified, muted PCM transfer result, separate audible playback result | Current instrumentation is muted. Leave audible playback unverified. |
-| P6 — vehicle behaviour | Explicit reconnect result, focus loss, steering wheel commands, sleep and ignition behaviour on a parked vehicle | Emulator media keys cover Android callbacks only. Automatic reconnection remains unimplemented. |
+| P5 — audio | Rate requested, USB route verified, muted PCM transfer result, separate audible playback result | The app plays at full level under the system volume; instrumentation is muted. Start with the volume low. |
+| P6 — vehicle behaviour | Explicit reconnect result, focus loss, steering wheel commands, sleep and ignition behaviour on a parked vehicle | Emulator media keys cover Android callbacks only. Replugging reconnects the app; that is untested on hardware. |
 
 ## Diagnose by the first failing step
 
