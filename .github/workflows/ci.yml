@@ -79,7 +79,7 @@ jobs:
   # The guided connection and protocol harness on the operating system they are for. No iPod.
   macos:
     needs: runner-smoke
-    runs-on: macos-14
+    runs-on: macos-15
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@v4
