@@ -25,6 +25,11 @@ final class CarLibrary {
             link.exchange(Iap.command(0x17,c.id,index>>>24,index>>>16&255,index>>>8&255,index&255));
         }
     }
+    /** Starts playing the current database selection at this row. The row is not a queue index. */
+    void play(int row) throws IOException {
+        if (row<0) throw new IllegalArgumentException("row");
+        link.exchange(Iap.indexed(Iap.PLAY_SELECTION,row));
+    }
     List<String> page(Category c,int start,int limit) throws IOException {
         if (start<0 || limit<1 || limit>64) throw new IllegalArgumentException("page");
         synchronized(link) {
@@ -47,7 +52,8 @@ final class CarLibrary {
         int insetLeft,insetTop,insetRight,insetBottom;
         byte[] pixels;
         public boolean accept(byte[] frame) throws IOException {
-            byte[] p=Iap.response(frame,0x10,sequence==0?19:3);
+            byte[] p=Iap.response(frame,0x10,sequence==0?0:3);
+            if (sequence==0 && p.length<22) return true; // This track has no artwork.
             if (word(p,3)!=sequence) throw new IOException("artwork sequence");
             int offset=5;
             if (sequence==0) {

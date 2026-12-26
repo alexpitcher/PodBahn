@@ -11,8 +11,8 @@ final class UsbPcm {
     static PcmPump open(Context context, AudioDeviceInfo input, AudioDeviceInfo output, int rate) throws IOException {
         if (context.checkSelfPermission(Manifest.permission.RECORD_AUDIO)!=PackageManager.PERMISSION_GRANTED)
             throw new IOException("capture permission unavailable");
-        if (!input.isSource() || input.getType()!=AudioDeviceInfo.TYPE_USB_DEVICE ||
-            !output.isSink() || output.getType()!=AudioDeviceInfo.TYPE_BUILTIN_SPEAKER ||
+        // A null output leaves the choice to Android's media routing.
+        if (!input.isSource() || !isUsb(input) || (output!=null && (!output.isSink() || isUsb(output))) ||
             (rate!=44100 && rate!=48000)) throw new IOException("invalid audio route");
         int inputId=input.getId();
         AudioFormat.Builder fmt=new AudioFormat.Builder().setEncoding(AudioFormat.ENCODING_PCM_16BIT)
@@ -25,7 +25,7 @@ final class UsbPcm {
             track=new AudioTrack.Builder().setAudioAttributes(attributes())
                 .setAudioFormat(fmt.setChannelMask(AudioFormat.CHANNEL_OUT_STEREO).build())
                 .setBufferSizeInBytes(32768).build();
-            if (!source.setPreferredDevice(input) || !track.setPreferredDevice(output))
+            if (!source.setPreferredDevice(input) || (output!=null && !track.setPreferredDevice(output)))
                 throw new IOException("audio preference denied");
         } catch (RuntimeException | IOException ex) {
             if (track!=null) track.release();
@@ -51,13 +51,19 @@ final class UsbPcm {
             @Override public void start() { sink.play(); }
             @Override public boolean routed() {
                 AudioDeviceInfo out=sink.getRoutedDevice();
-                return out!=null && out.getType()==AudioDeviceInfo.TYPE_BUILTIN_SPEAKER;
+                // Before the first buffer Android may not have picked a device yet.
+                return out==null ? output==null : !isUsb(out);
             }
             @Override public int write(short[] from,int offset,int count) {
                 return sink.write(from,offset,count,AudioTrack.WRITE_NON_BLOCKING);
             }
             @Override public void release() { sink.release(); }
         }, android.os.SystemClock::sleep);
+    }
+    static boolean isUsb(AudioDeviceInfo device) {
+        int type=device.getType();
+        return type==AudioDeviceInfo.TYPE_USB_DEVICE || type==AudioDeviceInfo.TYPE_USB_ACCESSORY ||
+            type==AudioDeviceInfo.TYPE_USB_HEADSET;
     }
     static AudioAttributes attributes() {
         return new AudioAttributes.Builder().setUsage(AudioAttributes.USAGE_MEDIA)

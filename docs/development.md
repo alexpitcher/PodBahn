@@ -8,7 +8,7 @@
 2. Use JDK 17 for Gradle to match CI. In SDK Manager install Android SDK Platform 35, build-tools 35.0.0 and platform-tools. For local emulation also install Android Emulator and an API 34 system image appropriate for your Mac or PC.
 3. Sync Gradle. Select the **app** run configuration and a running virtual device. The project builds against API 35 and supports API 26 and later.
 4. For the head unit layout use a landscape tablet profile approximating 1024 × 600 at 160 dpi. The profile can reproduce screen geometry. It cannot emulate the Eonon USB stack, firmware or steering wheel electronics.
-5. Run the app. Start in diagnostics, then open **Player preview**. Exercise next, pause, library navigation and track selection. Open **Design lab** for the swipeable sleeves, album index and player. Tap the centre sleeve to open the index.
+5. Run the app. It opens on the player, waiting for an iPod. Press **Try the demo**, then exercise the transport, seek bar, **Library** and **Cover Flow**. Tap the centre sleeve to open its tracks. **Debug** opens the USB inspection screen.
 
 ### Edit the Compose UI
 
@@ -16,11 +16,13 @@ The source lives in [the UI package](../app/src/main/java/org/podbahn/app/ui/). 
 
 | File | Purpose |
 |---|---|
-| `PlayerScreen.kt` | Player, library and Compose previews |
-| `AluminiumLab.kt` | Cover Flow, album index and player prototypes |
-| `DiagnosticsScreen.kt` | Device inspection screen |
-| `Aluminium.kt` | Shared finishes, transport panel, index rows and sleeve art |
+| `PlayerScreen.kt` | Connection states, player, library and Compose previews |
+| `CoverFlow.kt` | Cover Flow and its album index |
+| `DiagnosticsScreen.kt` | Debug screen |
+| `Aluminium.kt` | Shared finishes, transport panel, progress groove, index rows and sleeve art |
 | `PodBahnTheme.kt` | Colours and type |
+
+The live connection is `LiveController`, one per process. Everything it needs from Android is behind `Hardware`, which the emulator tests replace with `ScriptedHardware` and the shared `ScriptedIpod` (`app/src/testShared`).
 
 For a file containing previews, use **Split** or **Design** and rebuild if prompted. Interactive Preview uses preview data. The running player uses the simulated transport. Neither verifies physical hardware.
 
@@ -69,7 +71,7 @@ A debug signature mismatch often means the installed build came from a different
 
 ## Reproduce CI
 
-The [workflow](../.github/workflows/ci.yml) builds once and runs [emulator-smoke.sh](../scripts/emulator-smoke.sh) on API 26 and 34. It tests media commands with a synthetic HID peer, then exercises the app in landscape and portrait.
+The [workflow](../.github/workflows/ci.yml) builds once and runs [emulator-smoke.sh](../scripts/emulator-smoke.sh) on API 26 and 34. It tests media commands with a synthetic HID peer, then exercises the shipping app, with its demo and with a scripted device (`LiveFlowTest`), in landscape and portrait.
 
 **Only run the following on a disposable emulator.** The script installs packages, overrides display size, density and rotation, stops the app and saves logs. Disconnect physical targets and select the intended emulator first. From the repository root after verification:
 
@@ -86,7 +88,7 @@ Keep generated APKs, screenshots and logs out of commits. Review these artifacts
 |---|---|
 | `verification-reports` | Unit test XML, failures, skipped tests and lint findings |
 | `emulator-api-26` and `emulator-api-34` | `media-test.txt`, `landscape-test.txt`, `portrait-test.txt` and screenshot evidence |
-| `sleeves.png`, `deck.png`, `index.png` inside emulator evidence | Inspect clipping, reflections, typography and navigation visually. File checks alone cannot judge appearance. |
+| `ui-*-live-*.png` and the demo screenshots inside emulator evidence | Inspect clipping, reflections, typography and navigation visually. File checks alone cannot judge appearance. |
 | `PodBahn-debug` | Installable debug application plus checksum |
 | `PodBahn-instrumentation` | Android test package, no standalone launcher |
 

@@ -27,11 +27,17 @@ final class CarLink implements PlayerSession.Transport, Closeable {
     private boolean dirty;
     private int audioRate;
     private int advertised;
-    private boolean dualRate, basic;
+    private boolean dualRate, basic, seeking;
     private AccessoryAuth provider;
     private boolean released;
     private int authMessages;
     private boolean authenticated;
+    /** Also ask for the Display Remote lingo, which carries the only absolute seek command. */
+    synchronized void offerSeeking() {
+        if (state!=State.NEW) throw new IllegalStateException("already started");
+        seeking=true;
+    }
+    synchronized boolean seekingOffered() { return seeking && state==State.REMOTE; }
     synchronized boolean authenticated() { return authenticated; }
     synchronized void configure(AccessoryAuth provider, boolean dualRate) {
         if (state!=State.NEW) throw new IllegalStateException("already started");
@@ -105,10 +111,10 @@ final class CarLink implements PlayerSession.Transport, Closeable {
             // Legacy Identify has no mandatory ACK. Verify the extended lingo separately.
             advertised=rate;
             basic=simple;
-            if (!simple && rate==0 && provider==null) send(Iap.mode(true),end);
+            if (!simple && rate==0 && provider==null && !seeking) send(Iap.mode(true),end);
             else {
                 int id=provider==null?0:provider.deviceId();
-                int mask=simple?13:17;
+                int mask=simple?13:seeking?25:17;
                 send(Iap.frame(0,19,0,0,rate==0?0:4,mask,0,0,0,provider==null?0:1,
                     id>>>24,id>>>16&255,id>>>8&255,id&255),end);
                 generalAck(19,end);
@@ -223,13 +229,33 @@ final class CarLink implements PlayerSession.Transport, Closeable {
         });
         return status[0];
     }
+    private byte[] displayExchange(byte[] frame,byte[] q) throws IOException {
+        int cmd=Iap.u(q[1]);
+        if (!seeking || (cmd!=Iap.GET_STATE_INFO && cmd!=Iap.SET_STATE_INFO))
+            throw new IOException("display command not offered");
+        byte[][] reply=new byte[1][];
+        request(frame, f -> {
+            byte[] p=Iap.payload(f);
+            // An ACK answers a Set, and refuses a Get.
+            if (p.length==4 && p[0]==3 && p[1]==0) {
+                if (p[2]==6) return false;
+                Iap.displayAcknowledge(f,cmd);
+                if (cmd==Iap.GET_STATE_INFO) throw new IOException("state information missing");
+            } else if (cmd!=Iap.GET_STATE_INFO || p.length<3 || p[0]!=3 || p[1]!=13 || p[2]!=q[2])
+                throw new IOException("unexpected display reply");
+            reply[0]=f;
+            return true;
+        });
+        return reply[0];
+    }
     public byte[] exchange(byte[] frame) throws IOException {
         byte[] q=Iap.payload(frame);
+        if (!basic && q.length>=2 && q[0]==3) return displayExchange(frame,q);
         if (basic || q.length<3 || q[0]!=4 || q[1]!=0) throw new IOException("expected extended command");
         int cmd=Iap.u(q[2]);
         byte[][] reply=new byte[1][];
         request(frame, f -> {
-            if (cmd==Iap.CONTROL || cmd==Iap.JUMP || cmd==22 || cmd==23) Iap.acknowledge(f,cmd);
+            if (cmd==Iap.CONTROL || cmd==Iap.JUMP || cmd==Iap.PLAY_SELECTION || cmd==22 || cmd==23) Iap.acknowledge(f,cmd);
             else Iap.response(f,cmd,0);
             reply[0]=f;
             return true;

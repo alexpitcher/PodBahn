@@ -35,6 +35,25 @@ public final class Iap {
     public static final int NAME=0x14, STATUS=0x1c, POSITION=0x1e, TITLE=0x20,
         ARTIST=0x22, ALBUM=0x24, CONTROL=0x29, COUNT=0x35, JUMP=0x37;
     public static final int TOGGLE=1, NEXT=3, PREVIOUS=4;
+    public static final int PLAY=10, PAUSE=11, PLAY_SELECTION=0x28;
+    /** Display Remote (lingo 3). Position is GetiPodStateInfo/SetiPodStateInfo information type 0. */
+    public static final int GET_STATE_INFO=0x0c, SET_STATE_INFO=0x0e, TRACK_TIME=0;
+    public static byte[] display(int command,int... args) {
+        int[] p=new int[2+args.length]; p[0]=3; p[1]=command;
+        System.arraycopy(args,0,p,2,args.length); return frame(p);
+    }
+    public static byte[] seek(long millis) {
+        if(millis<0 || millis>0xffffffffL) throw new IllegalArgumentException("position");
+        return display(SET_STATE_INFO,TRACK_TIME,(int)(millis>>>24)&255,(int)(millis>>>16)&255,
+            (int)(millis>>>8)&255,(int)millis&255);
+    }
+    /** A Display Remote ACK is 03 00 status command. */
+    public static void displayAcknowledge(byte[] f,int command){
+        byte[] p=payload(f);
+        if(p.length!=4 || u(p[0])!=3 || u(p[1])!=0 || u(p[3])!=command)
+            throw new IllegalArgumentException("command not acknowledged");
+        if(u(p[2])!=0) throw new Rejected(command,u(p[2]));
+    }
     public static byte[] mode(boolean advanced) { return frame(0,1,advanced ? 4 : 2); }
     public static byte[] command(int command,int... args) {
         int[] p = new int[3+args.length]; p[0]=4; p[2]=command;

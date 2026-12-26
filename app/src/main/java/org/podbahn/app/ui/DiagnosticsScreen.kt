@@ -30,10 +30,10 @@ data class DiagnosticsState(val status: String = "Waiting for an iPod", val repo
 /** Small bridge so the existing Java USB permission and report logic stays intact. */
 class DiagnosticsController {
     private var model by mutableStateOf(DiagnosticsState())
-    fun install(activity: ComponentActivity, onPreview: Runnable, onRefresh: Runnable, onShare: Runnable) {
+    fun install(activity: ComponentActivity, onBack: Runnable, onRefresh: Runnable, onShare: Runnable) {
         activity.setContent {
             PodBahnTheme {
-                DiagnosticsScreen(model, { onPreview.run() }, { onRefresh.run() }, { onShare.run() })
+                DiagnosticsScreen(model, { onBack.run() }, { onRefresh.run() }, { onShare.run() })
             }
         }
     }
@@ -43,14 +43,14 @@ class DiagnosticsController {
 }
 
 @Composable
-fun DiagnosticsScreen(state: DiagnosticsState, onPreview: () -> Unit, onRefresh: () -> Unit,
+fun DiagnosticsScreen(state: DiagnosticsState, onBack: () -> Unit, onRefresh: () -> Unit,
                       onShare: () -> Unit, modifier: Modifier = Modifier) {
     BoxWithConstraints(modifier.fillMaxSize().background(Color.Black).safeDrawingPadding()) {
         val landscape = maxWidth > maxHeight
         Column(Modifier.fillMaxSize()) {
             Row(Modifier.fillMaxWidth().background(BarMetal).padding(horizontal = 10.dp), verticalAlignment = Alignment.CenterVertically) {
-                Brand("USB DIAGNOSTICS", Modifier.weight(1f))
-                AluTab("Player preview  ›", "player-preview", height = 76.dp, action = onPreview)
+                Brand("DEBUG", Modifier.weight(1f))
+                AluTab("‹  Player", "back-to-player", height = 76.dp, action = onBack)
             }
             Column(Modifier.weight(1f).fillMaxWidth().background(BodyMetal).padding(16.dp),
                 verticalArrangement = Arrangement.spacedBy(12.dp)) {
@@ -65,7 +65,6 @@ fun DiagnosticsScreen(state: DiagnosticsState, onPreview: () -> Unit, onRefresh:
                     DevicesPanel(state, onRefresh, Modifier.weight(1f).fillMaxWidth())
                     ReportPanel(state, onShare, Modifier.weight(1f).fillMaxWidth())
                 }
-                Text("Live playback not enabled", color = Muted, fontSize = 13.sp)
             }
         }
     }

@@ -2,7 +2,11 @@
 
 [Home](../README.md) · [Mac first connection](first-contact.md) · [Acceptance log](hardware-test.md) · [Backend reference](architecture.md)
 
-Use this guide with a **physical Android USB host** and a stock iPod. Keep the vehicle parked. The normal app can inspect USB without running a test. The optional steps use the separate [CarHardwareTest](../app/src/androidTest/java/org/podbahn/app/CarHardwareTest.java) and send real commands.
+Use this guide with a **physical Android USB host** and a stock iPod. Keep the vehicle parked.
+
+Normally there is nothing to do here: open PodBahn or plug the iPod in, allow USB and audio access, and the player appears. It never presses play for you. In disk mode it switches a Classic only after Android reports no removable storage mounted, and otherwise tells you to eject it.
+
+The rest of this guide is for engineering: inspecting a device and running the separate [CarHardwareTest](../app/src/androidTest/java/org/podbahn/app/CarHardwareTest.java), which sends real commands. Close the app first so the two do not share the iPod.
 
 ## 1. Prepare Android
 
@@ -17,7 +21,7 @@ Use one authorised Android target. Disconnect spare emulators or select the corr
 
 ## 2. Inspect before sending commands
 
-1. Open PodBahn, connect one iPod and refresh diagnostics. Select its Apple USB entry and grant access if prompted.
+1. Connect one iPod, open PodBahn, press **Debug** and refresh. Select its Apple USB entry and grant access if prompted.
 2. Wait for inspection to finish. Record the product ID, active configuration, candidate configuration values and the HID interface number. Also record the active alternate and input/output report sizes when available.
 3. Use the table below. The Mac report cannot supply the active state. Repeat Android discovery after every reconnect or USB mode change.
 

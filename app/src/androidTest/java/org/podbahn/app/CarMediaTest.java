@@ -63,7 +63,7 @@ public class CarMediaTest {
             HandlerThread t=new HandlerThread("car-media");
             t.start();
             Handler worker=new Handler(t.getLooper());
-            CarSource source=new CarSource(context,worker,null,new CarLink(peer,peer.hid,peer.hid));
+            CarSource source=new CarSource(context,worker,new CarLink(peer,peer.hid,peer.hid));
             try {
                 FutureTask<PlayerSession.Snapshot> start=new FutureTask<>(()->source.select(0));
                 worker.post(start);
@@ -151,7 +151,7 @@ public class CarMediaTest {
             t.start();
             Handler worker=new Handler(t.getLooper());
             Peer peer=new Peer();
-            CarSource source=new CarSource(context,worker,null,new CarLink(peer,peer.hid,peer.hid));
+            CarSource source=new CarSource(context,worker,new CarLink(peer,peer.hid,peer.hid));
             try {
                 FutureTask<PlayerSession.Snapshot> start=new FutureTask<>(()->source.select(0));
                 worker.post(start);

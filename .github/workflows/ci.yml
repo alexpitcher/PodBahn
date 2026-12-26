@@ -76,6 +76,28 @@ jobs:
             app/build/reports/lint-results-debug.*
           if-no-files-found: warn
           retention-days: 7
+  # The guided connection and protocol harness on the operating system they are for. No iPod.
+  macos:
+    needs: runner-smoke
+    runs-on: macos-15
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - name: Offline checks
+        run: |
+          python3 -B -m unittest discover -s scripts -p test_mac_connect.py
+          bash scripts/mac-harness.sh self-test
+      - name: Real macOS tools, nothing attached
+        run: |
+          bash scripts/connect.sh --check | tee check.txt
+          grep -qx 'iPods attached: 0' check.txt
+          grep -q '^External disks attached:' check.txt
   emulator:
     needs: build
     runs-on: ubuntu-24.04
@@ -114,7 +136,10 @@ jobs:
           arch: x86_64
           target: google_apis
           disable-animations: true
-          emulator-options: -no-window -gpu swiftshader_indirect -no-snapshot -noaudio -no-boot-anim
+          cores: 4
+          ram-size: 4096M
+          # Android 14 hung at random points under plain SwiftShader, after colour-buffer errors.
+          emulator-options: -no-window -gpu swangle_indirect -no-snapshot -noaudio -no-boot-anim
           script: bash scripts/emulator-smoke.sh
       - uses: actions/upload-artifact@v4
         if: always()

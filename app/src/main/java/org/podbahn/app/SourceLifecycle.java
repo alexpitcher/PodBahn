@@ -78,8 +78,9 @@ final class SourceLifecycle {
         }
     }
     // While focus is away, only remember what to do when it returns.
-    void onPlay() { if (audible()) port.run(PLAY); else wish=true; }
-    void onPause() { if (audible()) port.run(PAUSE); else wish=false; }
+    // A command sent now is newer than anything remembered, even if regain has not been reconciled yet.
+    void onPlay() { if (audible()) { wish=null; port.run(PLAY); } else wish=true; }
+    void onPause() { if (audible()) { wish=null; port.run(PAUSE); } else wish=false; }
     /** Sent once, when asked. Never queued or repeated. */
     void onSkip(int command) { if (!port.closed()) port.run(command); }
     void onStop() {

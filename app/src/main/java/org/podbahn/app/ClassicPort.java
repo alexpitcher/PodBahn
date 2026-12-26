@@ -8,7 +8,7 @@ import java.io.IOException;
 import java.util.ArrayList;
 import java.util.List;
 
-/** Instrumentation-only use. Never unmount disks, detach drivers or match a different device. */
+/** Never unmounts disks, detaches drivers or matches a different device. */
 final class ClassicPort implements BootSequence.Port {
     private final Context context;
     private final UsbManager manager;
@@ -41,7 +41,7 @@ final class ClassicPort implements BootSequence.Port {
             throw new IOException("warmup interrupted",e);
         }
     }
-    private static ClassicSwitch.Config describe(UsbConfiguration cfg) {
+    static ClassicSwitch.Config describe(UsbConfiguration cfg) {
         ClassicSwitch.Config result=new ClassicSwitch.Config(cfg.getId());
         for (int i=0;i<cfg.getInterfaceCount();i++) {
             UsbInterface h=cfg.getInterface(i);

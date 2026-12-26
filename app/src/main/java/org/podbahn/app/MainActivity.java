@@ -21,7 +21,7 @@ import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
 
-/** Diagnostic-only UI. Never claims interfaces or switches configurations. */
+/** The Debug screen. Never claims interfaces or switches configurations. */
 public final class MainActivity extends ComponentActivity {
     private static final String USB_PERMISSION = "org.podbahn.app.USB_PERMISSION";
     private UsbManager manager;
@@ -43,7 +43,7 @@ public final class MainActivity extends ComponentActivity {
     @Override public void onCreate(Bundle state) {
         super.onCreate(state);
         manager = (UsbManager) getSystemService(USB_SERVICE);
-        ui.install(this, () -> startActivity(new Intent(this,DemoActivity.class)), this::refresh, this::share);
+        ui.install(this, this::finish, this::refresh, this::share);
         IntentFilter filter = new IntentFilter(USB_PERMISSION);
         filter.addAction(UsbManager.ACTION_USB_DEVICE_ATTACHED);
         filter.addAction(UsbManager.ACTION_USB_DEVICE_DETACHED);
@@ -62,7 +62,15 @@ public final class MainActivity extends ComponentActivity {
         if (isDestroyed()) return;
         int token = ++generation;
         if (inspection != null) inspection.cancel(true);
-        currentReport = "Inspection in progress. Refresh again after connecting the iPod.";
+        PodBahnApp app=(PodBahnApp)getApplication();
+        String session=app.health().report();
+        // A running session owns the device: reading the report must not open it again.
+        if (app.controller().getActive()) {
+            currentReport=session+"\nUSB descriptors are not re-read while the iPod is in use.";
+            ui.update("iPod session active", currentReport, new ArrayList<>());
+            return;
+        }
+        currentReport = session+"\nInspection in progress. Refresh again after connecting the iPod.";
         ui.update("Inspecting USB devices…", currentReport, new ArrayList<>());
         inspection = inspections.submit(() -> {
             try { inspect(token); }
@@ -95,7 +103,7 @@ public final class MainActivity extends ComponentActivity {
         }
         String status = appleCount == 0 ? "Waiting for an iPod" : appleCount+" Apple USB device(s) · iAP capability unknown";
         out.append("\nOther USB devices: ").append(list.size()-appleCount).append("\nNo configuration or interface changes attempted.\n");
-        String report=out.toString();
+        String report=((PodBahnApp)getApplication()).health().report()+"\n"+out;
         runOnUiThread(() -> {
             if (token != generation || isDestroyed()) return;
             currentReport=report;
