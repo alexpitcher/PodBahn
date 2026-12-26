@@ -10,15 +10,30 @@ adb shell settings put secure immersive_mode_confirmations confirmed
 adb shell settings put system accelerometer_rotation 0
 adb shell settings put system user_rotation 0
 
+# A test that never returns must not use up the job without saying where it stopped.
+instrument() {
+  local out="$1" status=0; shift
+  timeout 420 adb shell am instrument -w -r "$@" org.podbahn.app.test/androidx.test.runner.AndroidJUnitRunner \
+    | tee "emulator-evidence/$out" || status=$?
+  if [[ $status == 124 ]]; then
+    echo "Instrumentation hung: $out" >&2
+    adb exec-out screencap -p > "emulator-evidence/hang.png" || true
+    adb root >/dev/null 2>&1 && sleep 5 || true
+    adb shell 'kill -3 $(pidof org.podbahn.app)' || true
+    sleep 8
+    adb shell 'cat $(ls -t /data/anr/* | head -1)' > "emulator-evidence/hang-threads.txt" || true
+    grep -A40 -E '^"(main|Instr)' "emulator-evidence/hang-threads.txt" | head -120 || true
+    adb logcat -d -s PodBahn:I TestRunner:I AndroidRuntime:E Choreographer:I | tail -80 || true
+    ls emulator-evidence
+  fi
+  return $status
+}
+
 # Keep real-device tests opt-in. This class uses only an in-process HID peer.
-adb shell am instrument -w -r -e class org.podbahn.app.CarMediaTest \
-  org.podbahn.app.test/androidx.test.runner.AndroidJUnitRunner \
-  | tee emulator-evidence/media-test.txt
+instrument media-test.txt -e class org.podbahn.app.CarMediaTest
 grep -Eq '^OK \([0-9]+ tests?\)' emulator-evidence/media-test.txt
 
-adb shell am instrument -w -r -e class org.podbahn.app.PlayerStateTest \
-  org.podbahn.app.test/androidx.test.runner.AndroidJUnitRunner \
-  | tee emulator-evidence/state-test.txt
+instrument state-test.txt -e class org.podbahn.app.PlayerStateTest
 grep -Eq '^OK \(1 test\)' emulator-evidence/state-test.txt
 
 collect_screenshots() {
@@ -53,15 +68,9 @@ for mode in landscape portrait; do
   adb shell am force-stop org.podbahn.app
   sleep 2
   echo "Running live UI test in $mode"
-  adb shell am instrument -w -r -e orientation "$mode" \
-    -e class org.podbahn.app.PlayerSmokeTest \
-    org.podbahn.app.test/androidx.test.runner.AndroidJUnitRunner \
-    | tee "emulator-evidence/$mode-test.txt"
+  instrument "$mode-test.txt" -e orientation "$mode" -e class org.podbahn.app.PlayerSmokeTest
   # The production launcher and controller over a scripted device.
-  adb shell am instrument -w -r -e orientation "$mode" \
-    -e class org.podbahn.app.LiveFlowTest \
-    org.podbahn.app.test/androidx.test.runner.AndroidJUnitRunner \
-    | tee "emulator-evidence/$mode-live-test.txt"
+  instrument "$mode-live-test.txt" -e orientation "$mode" -e class org.podbahn.app.LiveFlowTest
   collect_screenshots "$mode"
   # am instrument can exit zero on test failure. Require the runner's actual success summary.
   grep -Eq '^OK \(1 test\)' "emulator-evidence/$mode-test.txt"
