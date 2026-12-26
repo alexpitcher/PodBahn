@@ -1,7 +1,10 @@
 #!/usr/bin/env bash
 set -euo pipefail
 mkdir -p emulator-evidence
-trap 'adb logcat -d -t 1500 > emulator-evidence/logcat.txt || true' EXIT
+# Streamed, not dumped at the end: a cancelled job or a frozen device still leaves a log to upload.
+adb logcat -v time > emulator-evidence/logcat.txt 2>/dev/null &
+logger=$!
+trap 'kill "$logger" 2>/dev/null || true' EXIT
 adb install -r apk/app-debug.apk
 adb install -r apk/app-debug-androidTest.apk
 adb shell wm density 160
@@ -13,17 +16,17 @@ adb shell settings put system user_rotation 0
 # A test that never returns must not use up the job without saying where it stopped.
 instrument() {
   local out="$1" status=0; shift
-  timeout 420 adb shell am instrument -w -r "$@" org.podbahn.app.test/androidx.test.runner.AndroidJUnitRunner \
+  timeout -k 10 420 adb shell am instrument -w -r "$@" org.podbahn.app.test/androidx.test.runner.AndroidJUnitRunner \
     | tee "emulator-evidence/$out" || status=$?
-  if [[ $status == 124 ]]; then
+  if [[ $status == 124 || $status == 137 ]]; then
     echo "Instrumentation hung: $out" >&2
-    adb exec-out screencap -p > "emulator-evidence/hang.png" || true
-    adb root >/dev/null 2>&1 && sleep 5 || true
-    adb shell 'kill -3 $(pidof org.podbahn.app)' || true
+    timeout -k 5 30 adb exec-out screencap -p > "emulator-evidence/hang.png" || true
+    timeout -k 5 30 adb root >/dev/null 2>&1 && sleep 5 || true
+    timeout -k 5 30 adb shell 'kill -3 $(pidof org.podbahn.app)' || true
     sleep 8
-    adb shell 'cat $(ls -t /data/anr/* | head -1)' > "emulator-evidence/hang-threads.txt" || true
+    timeout -k 5 30 adb shell 'cat $(ls -t /data/anr/* | head -1)' > "emulator-evidence/hang-threads.txt" || true
     grep -A40 -E '^"(main|Instr)' "emulator-evidence/hang-threads.txt" | head -120 || true
-    adb logcat -d -s PodBahn:I TestRunner:I AndroidRuntime:E Choreographer:I | tail -80 || true
+    timeout -k 5 30 adb logcat -d -s PodBahn:I TestRunner:I AndroidRuntime:E Choreographer:I | tail -80 || true
     ls emulator-evidence
   fi
   return $status
