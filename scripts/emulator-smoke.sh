@@ -23,7 +23,9 @@ grep -Eq '^OK \(1 test\)' emulator-evidence/state-test.txt
 
 collect_screenshots() {
   local mode="$1"
-  for name in diagnostics player-paused player-playing next-track library-tracks library-albums library-album-tracks selected-track returned failure; do
+  local names="diagnostics player-paused player-playing next-track library-tracks library-albums library-album-tracks selected-track returned failure"
+  for name in idle blocked connecting playing library coverflow index unplugged storage failure; do names="$names live-$name"; done
+  for name in $names; do
     local file="ui-$mode-$name.png"
     # The failure frame only exists after a failed run, and exec-out does not
     # report a missing file, so ask first.
@@ -55,16 +57,16 @@ for mode in landscape portrait; do
     -e class org.podbahn.app.PlayerSmokeTest \
     org.podbahn.app.test/androidx.test.runner.AndroidJUnitRunner \
     | tee "emulator-evidence/$mode-test.txt"
+  # The production launcher and controller over a scripted device.
+  adb shell am instrument -w -r -e orientation "$mode" \
+    -e class org.podbahn.app.LiveFlowTest \
+    org.podbahn.app.test/androidx.test.runner.AndroidJUnitRunner \
+    | tee "emulator-evidence/$mode-live-test.txt"
   collect_screenshots "$mode"
-  if [[ "$mode" == landscape ]]; then
-    for name in sleeves deck index; do
-      adb exec-out run-as org.podbahn.app /system/bin/cat "files/ui-landscape-$name.png" > "emulator-evidence/$name.png"
-      test -s "emulator-evidence/$name.png"
-    done
-  fi
   # am instrument can exit zero on test failure. Require the runner's actual success summary.
   grep -Eq '^OK \(1 test\)' "emulator-evidence/$mode-test.txt"
-  for name in diagnostics player-paused player-playing next-track library-tracks library-albums library-album-tracks selected-track returned; do
+  grep -Eq '^OK \([0-9]+ tests\)' "emulator-evidence/$mode-live-test.txt"
+  for name in diagnostics player-paused player-playing next-track library-tracks library-albums library-album-tracks selected-track returned live-idle live-blocked live-connecting live-playing live-library live-coverflow live-index live-unplugged live-storage; do
     python3 - "emulator-evidence/ui-$mode-$name.png" <<'PY'
 import pathlib, sys
 p = pathlib.Path(sys.argv[1])

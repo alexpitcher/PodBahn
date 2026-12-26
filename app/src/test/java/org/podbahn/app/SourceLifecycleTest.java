@@ -67,6 +67,22 @@ public class SourceLifecycleTest {
         f.drain();
         assertFalse(f.playing);
     }
+    /** Issue #29: the worker has not reconciled either focus change yet when the person presses twice. */
+    @Test public void theNewestIntentWinsAroundARapidRegain() {
+        for (boolean lastIsPause : new boolean[]{true,false}) {
+            Fake f=new Fake(true);
+            f.focus(TRANSIENT_LOSS);
+            if (lastIsPause) f.life.onPlay(); else f.life.onPause();
+            f.focus(GAIN);
+            if (lastIsPause) f.life.onPause(); else f.life.onPlay();
+            f.drain();
+            assertEquals(!lastIsPause,f.playing);
+            assertEquals((int)(lastIsPause ? PAUSE : PLAY),(int)f.sent.get(f.sent.size()-1));
+            assertFalse("opposite command after the last request",
+                f.sent.contains(lastIsPause ? PLAY : PAUSE));
+            assertTrue(f.routeOpen);
+        }
+    }
     @Test public void permanentLossClosesAndStaysClosed() {
         Fake f=new Fake(true);
         f.focus(LOSS,GAIN);
