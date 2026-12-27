@@ -10,6 +10,8 @@ final class PcmRoute {
         void pump() throws IOException;
         void stop();
         boolean received();
+        /** Sample frames written to the sink so far. */
+        default long frames() { return received() ? 1 : 0; }
         @Override void close();
     }
     interface Factory { Stream open(int rate) throws IOException; }
@@ -58,6 +60,7 @@ final class PcmRoute {
         Stream stream=current;
         if (stream!=null) stream.stop();
     }
+    long frames() { Stream stream=current; return stream==null ? 0 : stream.frames(); }
     boolean received() {
         Stream stream=current;
         return stream!=null && stream.received();

@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Apple (1452) iPod product ids. -->
+<resources>
+    <usb-device vendor-id="1452" product-id="4610"/>
+    <usb-device vendor-id="1452" product-id="4611"/>
+    <usb-device vendor-id="1452" product-id="4612"/>
+    <usb-device vendor-id="1452" product-id="4613"/>
+    <usb-device vendor-id="1452" product-id="4614"/>
+    <usb-device vendor-id="1452" product-id="4615"/>
+    <usb-device vendor-id="1452" product-id="4617"/>
+    <usb-device vendor-id="1452" product-id="4618"/>
+    <usb-device vendor-id="1452" product-id="4704"/>
+    <usb-device vendor-id="1452" product-id="4705"/>
+    <usb-device vendor-id="1452" product-id="4706"/>
+    <usb-device vendor-id="1452" product-id="4707"/>
+    <usb-device vendor-id="1452" product-id="4709"/>
+    <usb-device vendor-id="1452" product-id="4710"/>
+    <usb-device vendor-id="1452" product-id="4711"/>
+    <usb-device vendor-id="1452" product-id="4753"/>
+    <usb-device vendor-id="1452" product-id="4755"/>
+    <usb-device vendor-id="1452" product-id="4761"/>
+    <usb-device vendor-id="1452" product-id="4766"/>
+    <usb-device vendor-id="1452" product-id="4768"/>
+    <usb-device vendor-id="1452" product-id="4771"/>
+    <usb-device vendor-id="1452" product-id="4774"/>
+    <usb-device vendor-id="1452" product-id="4776"/>
+    <usb-device vendor-id="1452" product-id="4779"/>
+</resources>
