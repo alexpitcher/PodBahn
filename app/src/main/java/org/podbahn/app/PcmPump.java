@@ -26,6 +26,7 @@ final class PcmPump implements PcmRoute.Stream {
     private final short[] block=new short[2048];
     private volatile boolean stopped;
     private volatile boolean received;
+    private volatile long frames;
     private volatile float gain; // Starts silent, even for full-scale USB PCM.
 
     PcmPump(Capture source,Sink sink,Clock clock) {
@@ -57,11 +58,13 @@ final class PcmPump implements PcmRoute.Stream {
                 if (n<0) throw new IOException("output failed");
                 offset+=n;
                 received=true;
+                frames+=n/2;
             }
         }
     }
     @Override public void stop() { stopped=true; gain=0; }
     @Override public boolean received() { return received; }
+    @Override public long frames() { return frames; }
     @Override public void close() {
         stop();
         source.release();

@@ -6,6 +6,8 @@ import android.graphics.Paint
 import android.graphics.Shader
 import android.graphics.Typeface
 import androidx.compose.foundation.*
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.*
@@ -16,6 +18,7 @@ import androidx.compose.runtime.*
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.*
+import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.graphics.*
 import androidx.compose.ui.graphics.drawscope.translate
 import androidx.compose.ui.platform.testTag
@@ -37,8 +40,8 @@ internal val IndexPaper = Color(0xffedf0f3)
 internal val IndexInk = Color(0xff101114)
 internal val Caption = Color(0xffb9babc)
 
-internal val albums = listOf("Relay", "Glasshouse", "Night Service", "Road Sessions", "Low Sun", "Meridian", "Telemetry")
-internal val artists = listOf("Radio Coast","Arden","Night Transit","Signal Archive","Mae Field","August Blue","Line Eight")
+private val albums = listOf("Relay", "Glasshouse", "Night Service", "Road Sessions", "Low Sun", "Meridian", "Telemetry")
+private val artists = listOf("Radio Coast","Arden","Night Transit","Signal Archive","Mae Field","August Blue","Line Eight")
 
 // Original miniature sleeve prints. All drawing happens once per album.
 private fun drawSleeve(i:Int): ImageBitmap {
@@ -103,15 +106,41 @@ internal fun Modifier.sleeveShadow() = this.drawBehind {
                     }
                 }
 
-/** Synthetic sleeves for the demo library. Artwork from a real iPod must replace this lookup. */
-@Composable
-internal fun AlbumArt(album:String,modifier:Modifier,description:String?=null) {
-    val i=albums.indexOf(album)
-    if(i>=0) Image(sleeve(i),description,modifier)
-    else Box(modifier.background(BarMetal),contentAlignment=Alignment.Center) {
-        Image(painterResource(R.drawable.ic_podbahn),description,Modifier.fillMaxSize(0.5f))
-    }
+/** For a record with no artwork: graphite with the album's name, in the sleeve lettering. */
+private fun drawPlaceholder(name:String): ImageBitmap {
+    val bitmap=Bitmap.createBitmap(256,256,Bitmap.Config.ARGB_8888)
+    val c=android.graphics.Canvas(bitmap)
+    val p=Paint(Paint.ANTI_ALIAS_FLAG)
+    p.shader=LinearGradient(0f,0f,0f,256f,0xff3a3b3e.toInt(),0xff17181a.toInt(),Shader.TileMode.CLAMP)
+    c.drawPaint(p)
+    p.shader=null
+    p.style=Paint.Style.STROKE;p.strokeWidth=2f;p.color=0x33ffffff
+    for(j in 1..4) c.drawCircle(128f,150f,j*19f,p)
+    p.style=Paint.Style.FILL;p.color=0xffd8d9db.toInt()
+    p.typeface=Typeface.create("sans-serif-condensed",Typeface.BOLD);p.textSize=30f;p.textAlign=Paint.Align.CENTER
+    var text=name.uppercase(java.util.Locale.ROOT)
+    if(p.measureText(text)>228f) text=text.take(p.breakText(text,true,210f,null))+"…"
+    c.drawText(text,128f,42f,p)
+    return bitmap.asImageBitmap()
 }
+private val placeholders = object : android.util.LruCache<String,ImageBitmap>(24) {
+    override fun create(key:String)=drawPlaceholder(key)
+}
+
+/** Device artwork if there is any; the demo's prints only in the demo; otherwise a placeholder. */
+internal fun sleeveBitmap(album:String,art:ImageBitmap?,demo:Boolean): ImageBitmap {
+    if(art!=null) return art
+    val i=if(demo) albums.indexOf(album) else -1
+    return if(i>=0) sleeve(i) else placeholders.get(album)!!
+}
+
+@Composable
+internal fun Sleeve(album:String,art:ImageBitmap?,demo:Boolean,modifier:Modifier,description:String?=null) {
+    Image(sleeveBitmap(album,art,demo),description,modifier,contentScale=androidx.compose.ui.layout.ContentScale.Crop)
+}
+
+@Composable
+internal fun PodBahnIcon() { Image(painterResource(R.drawable.ic_podbahn), null, Modifier.size(44.dp)) }
 
 @Composable
 internal fun AluTab(label:String,tag:String,active:Boolean=false,modifier:Modifier=Modifier,height:Dp=58.dp,action:()->Unit) {
@@ -212,22 +241,58 @@ internal fun TransportPanel(playing:Boolean,previousTag:String,toggleTag:String,
     }
 }
 
-/** Status only. Seeking is not wired to any command. */
+/** Present only where the source can move to a position. */
+internal class SeekGesture(val holding:(Float?)->Unit,val release:(Float)->Unit)
+
+/** The progress groove. The silver knob appears only when it can be dragged. */
 @Composable
-internal fun Groove(fraction:Float,modifier:Modifier) {
-    Canvas(modifier.height(24.dp)) {
+internal fun Groove(fraction:Float,modifier:Modifier,seek:SeekGesture?) {
+    val knob=8.dp
+    val gesture by rememberUpdatedState(seek)
+    val interactive=seek!=null
+    fun at(x:Float,width:Int,r:Float)=((x-r)/(width-2*r)).coerceIn(0f,1f)
+    Canvas(modifier.height(if(interactive) 48.dp else 24.dp)
+        .then(if(interactive) Modifier
+            .semantics {
+                progressBarRangeInfo=ProgressBarRangeInfo(fraction,0f..1f)
+                setProgress("Seek") { gesture?.release?.invoke(it.coerceIn(0f,1f)); gesture!=null }
+                contentDescription="Track position"
+            }
+            .pointerInput(Unit) {
+                awaitEachGesture {
+                    val down=awaitFirstDown()
+                    val r=knob.toPx()
+                    var value=at(down.position.x,size.width,r)
+                    down.consume()
+                    gesture?.holding?.invoke(value)
+                    var released=false
+                    while(!released) {
+                        val event=awaitPointerEvent()
+                        val change=event.changes.firstOrNull { it.id==down.id } ?: break
+                        value=at(change.position.x,size.width,r)
+                        released=!change.pressed
+                        if(change.isConsumed && !released) break // The page took the gesture to scroll.
+                        change.consume()
+                        if(!released) gesture?.holding?.invoke(value)
+                    }
+                    if(released) gesture?.release?.invoke(value) else gesture?.holding?.invoke(null)
+                }
+            }
+        else Modifier.progressSemantics(fraction))) {
         val m=size.height/2
-        val r=8.dp.toPx()
-        val x=r+(size.width-2*r)*fraction
+        val r=knob.toPx()
         val start=androidx.compose.ui.geometry.Offset(0f,m)
         val end=androidx.compose.ui.geometry.Offset(size.width,m)
         drawLine(Color(0xff494a4d),start.copy(y=m+1.dp.toPx()),end.copy(y=m+1.dp.toPx()),8.dp.toPx(),StrokeCap.Round)
         drawLine(Color.Black,start,end,8.dp.toPx(),StrokeCap.Round)
-        drawLine(Color(0xff919497),start,end.copy(x=x),5.dp.toPx(),StrokeCap.Round)
-        drawCircle(Color.Black,r+1.dp.toPx(),androidx.compose.ui.geometry.Offset(x,m+1.dp.toPx()))
-        val hub=androidx.compose.ui.geometry.Offset(x,m)
-        drawCircle(Brush.sweepGradient(listOf(Color.White,Color.Gray,Color.White,Color.LightGray,
-            Color.White,Color.Gray,Color.White),center=hub),r,hub)
-        drawCircle(Color.White.copy(alpha=0.52f),r,hub,style=androidx.compose.ui.graphics.drawscope.Stroke(1f))
+        val x=if(interactive) r+(size.width-2*r)*fraction else size.width*fraction
+        if(x>0f) drawLine(Color(0xff919497),start,end.copy(x=x),5.dp.toPx(),StrokeCap.Round)
+        if(interactive) {
+            drawCircle(Color.Black,r+1.dp.toPx(),androidx.compose.ui.geometry.Offset(x,m+1.dp.toPx()))
+            val hub=androidx.compose.ui.geometry.Offset(x,m)
+            drawCircle(Brush.sweepGradient(listOf(Color.White,Color.Gray,Color.White,Color.LightGray,
+                Color.White,Color.Gray,Color.White),center=hub),r,hub)
+            drawCircle(Color.White.copy(alpha=0.52f),r,hub,style=androidx.compose.ui.graphics.drawscope.Stroke(1f))
+        }
     }
 }

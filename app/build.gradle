@@ -18,6 +18,11 @@ android {
     kotlinOptions { jvmTarget = '17' }
     buildFeatures { compose true }
     lint { abortOnError true }
+    // One scripted iPod for both JVM and emulator tests. Never part of the app.
+    sourceSets {
+        test.java.srcDirs += 'src/testShared/java'
+        androidTest.java.srcDirs += 'src/testShared/java'
+    }
 }
 dependencies {
     implementation 'androidx.core:core:1.13.1'

@@ -70,6 +70,10 @@ public final class PlayerSession {
         if(control!=Iap.TOGGLE && control!=Iap.NEXT && control!=Iap.PREVIOUS) throw new IllegalArgumentException("unsupported control");
         Iap.acknowledge(transport.exchange(Iap.command(Iap.CONTROL,control)),Iap.CONTROL);
     }
+    /** Sent once. The caller confirms by reading the position back. */
+    public synchronized void seek(long millis)throws java.io.IOException{
+        Iap.displayAcknowledge(transport.exchange(Iap.seek(millis)),Iap.SET_STATE_INFO);
+    }
     public synchronized void jump(long index)throws java.io.IOException{
         Iap.acknowledge(transport.exchange(Iap.indexed(Iap.JUMP,index)),Iap.JUMP);
     }

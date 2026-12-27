@@ -14,6 +14,16 @@ import static org.junit.Assume.assumeTrue;
 
 /** Explicitly invoked only. Normal CI cannot authorise a hardware session. */
 public class CarHardwareTest {
+    /** Passes only for a session that is still open, fresh and, when audio was asked for, still delivering. */
+    static void verify(CarSource source,int rate,long earlierFrames) throws Exception {
+        if (source.failure()!=null) throw source.failure();
+        if (!source.open() || !source.health.healthy())
+            throw new IOException("session interrupted: "+source.health.terminal());
+        if (rate!=0) {
+            if (source.audioFailure()!=null) throw source.audioFailure();
+            if (source.frames()<=earlierFrames) throw new IOException("no new USB PCM received");
+        }
+    }
     @Test public void activeInterface() throws Exception {
         Bundle args=InstrumentationRegistry.getArguments();
         assumeTrue("active-hid".equals(args.getString("podbahn")));
@@ -53,7 +63,7 @@ public class CarHardwareTest {
                 }
                 CarSource source=null;
                 try {
-                    source=new CarSource(context,worker,device,link);
+                    source=new CarSource(context,worker,link);
                     source.select(rate);
                     android.util.Log.i("PodBahnTest","Remote metadata read successfully");
                     if ("yes".equals(args.getString("browse"))) {
@@ -72,7 +82,8 @@ public class CarHardwareTest {
                         }
                         if (input==null || output==null || input.getId()!=Integer.parseInt(args.getString("inputId","-1")))
                             throw new IllegalStateException("cannot verify matching USB audio route");
-                        source.route(input,output,0f);
+                        final AudioDeviceInfo in=input, out=output;
+                        source.route(r -> UsbPcm.open(context,in,out,r),0f);
                     }
                     return source;
                 } catch (Exception e) {
@@ -84,9 +95,16 @@ public class CarHardwareTest {
                 worker.post(task);
                 CarSource source=task.get(90,TimeUnit.SECONDS);
                 if (source==null) return;
-                Thread.sleep(10000);
-                if (source.failure()!=null) throw source.failure();
-                if (rate!=0 && !source.receivedPcm()) throw new IOException("no USB PCM received");
+                Thread.sleep(5000);
+                long early=source.frames();
+                Thread.sleep(5000);
+                // Judge on the worker, before cleanup, so a session that ended early cannot pass.
+                FutureTask<Void> verdict=new FutureTask<>(()->{
+                    verify(source,rate,early);
+                    return null;
+                });
+                worker.post(verdict);
+                verdict.get(30,TimeUnit.SECONDS);
             } finally {
                 worker.post(()->{
                     try { CarSource source=task.get(); if (source!=null) source.close(); }

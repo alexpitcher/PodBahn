@@ -47,5 +47,11 @@ final class ArtworkCache {
         return true;
     }
     synchronized ArtworkImage get(String artist,String album) { return entries.get(new Key(artist,album)); }
+    /** Whether only one artist's record of this name has been seen. */
+    synchronized boolean unambiguous(String album) {
+        int found=0;
+        for (Key key:entries.keySet()) if (key.album.equals(album)) found++;
+        return found<=1;
+    }
     synchronized int usedBytes() { return used; }
 }

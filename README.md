@@ -4,32 +4,46 @@
 
 PodBahn is a native Android USB accessory for legacy iPods. The goal is to plug a stock iPod into the head unit with one data cable, browse its library and control playback from the car. The iPod owns playback. PodBahn does not scan the disk for music.
 
-**Current build** — the app opens in read-only diagnostics. The player preview and Cover Flow design lab use synthetic data and are silent. Live commands run only through an explicit Android instrumentation test. The test audio path is muted. No stock device has passed physical acceptance yet.
+**Current build** — PodBahn opens as the player. Plug in an iPod, allow USB access and it shows the real track, with play/pause, previous, next, seek, library, Cover Flow and USB audio. All of that is tested against a scripted iPod only. **No physical iPod or head unit has run it yet.**
+
+## First time with your iPod
+
+On a Mac, from this folder:
+
+```bash
+bash scripts/connect.sh
+```
+
+In Android Studio it is also the run configuration **Connect iPod (Mac)**. It finds the iPod, asks you to eject it, tries the app in an emulator and, if macOS will not let the emulator have the device, offers a protocol check that runs on the Mac itself. It tells you which of those actually worked. See [Mac testing](docs/mac-testing.md).
+
+On an Android device or head unit: install, plug the iPod in, allow the two prompts (USB, then audio, which Android calls recording). If the screen says to eject storage, do that in Android's storage settings and press Retry. **Debug** in the top right has a report you can share; it holds stages and errors, not serial numbers or your music.
+
+## What is and is not proven
+
+| | State |
+|---|---|
+| Connect, permission, now playing, controls, seek, library, Cover Flow, detach and replug | Pass on an emulator against a scripted iPod |
+| Real iPod: identification and remote control | Untested |
+| Real iPod: sound | Untested. The screen says "Control only", with the reason, when no audio route exists |
+| Real iPod: seek | Untested, and may be refused: other implementations require accessory authentication for it. The bar then stops being draggable |
+| Mac USB passthrough to the emulator | Untested; macOS may keep the device |
+| Playback with another app in front | Not supported; Android silences the capture in the background |
+| iPods that demand authentication | Not supported; the app says so |
+| Eonon head unit, BMW buttons, ignition cycles | Untested |
 
 ## Start here
 
 | What you have | What to do | What you can verify |
 |---|---|---|
-| Mac, iPod and cable | [First connection](docs/first-contact.md) | USB detection and advertised interfaces |
-| Mac and iPod, going further | [Mac testing](docs/mac-testing.md) | Emulator passthrough, or the protocol code run natively |
-| Android Studio and an emulator | [Build and run](docs/development.md) | Player behaviour, navigation and Android media controls |
-| Android USB host and iPod | [Direct USB guide](docs/car-usb.md) | Permission, active configuration and optional live remote commands |
+| Mac, iPod and cable | [Mac testing](docs/mac-testing.md) | Detection, emulator passthrough, or the protocol code run natively |
+| Android Studio and an emulator | [Build and run](docs/development.md) | The whole player, with the built-in demo |
+| Android USB host and iPod | [Direct USB guide](docs/car-usb.md) | The app itself, plus optional engineering tests |
 | A test result or error | [Acceptance and troubleshooting](docs/hardware-test.md) | The last successful step and what to report |
 | Backend source | [Architecture and protocol](docs/architecture.md) | Connection lifecycle, authentication boundary and PCM routing |
 
-## First connection on a Mac
+## Try the interface without an iPod
 
-Leave the iPod unplugged. From the repository root in Android Studio's Terminal, run
-
-```bash
-bash scripts/first-contact.sh
-```
-
-Press Return for the baseline, connect the iPod when prompted, wait for detection and press Return again. Save the report path printed by the script. If Finder mounts the iPod, eject it before disconnecting. This check needs neither an emulator nor an Android device.
-
-## Try the interface
-
-Open the repository root in Android Studio, let Gradle sync, select **app** and run on a landscape emulator. Open **Player preview** for the synthetic library or **Design lab** from the preview for the Cover Flow prototype. Connecting a real iPod does not populate those screens.
+Open the repository root in Android Studio, let Gradle sync, select **app** and run on a landscape emulator. Press **Try the demo**. It is labelled as a demo, makes no sound and is never mixed with a connected iPod.
 
 The initial target is an Eonon E39X7A at 1024 × 600 and a stock sixth-generation Classic. Android 8.0 is the minimum. The Classic's capacity and firmware should be recorded from the actual unit. Nano 3G, Mini and iPhone 3GS are additional test candidates. The optional storage transition currently recognises only the Classic product ID described in the [USB guide](docs/car-usb.md).
 

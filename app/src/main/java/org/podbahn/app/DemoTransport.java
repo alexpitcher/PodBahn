@@ -26,7 +26,13 @@ public final class DemoTransport implements PlayerSession.Transport {
     }
     private byte[] ack(int cmd,int status){return Iap.frame(4,0,1,status,0,cmd);}
     @Override public synchronized byte[] exchange(byte[] frame)throws IOException{
-        byte[] p=Iap.payload(frame);if(p.length<3 || Iap.u(p[0])!=4 || p[1]!=0)throw new IOException("unsupported lingo");
+        byte[] p=Iap.payload(frame);
+        if(p.length==7 && p[0]==3 && p[1]==Iap.SET_STATE_INFO && p[2]==Iap.TRACK_TIME) {
+            tick();long to=Iap.number(p,3);
+            if(to>duration()) return Iap.frame(3,0,4,Iap.SET_STATE_INFO);
+            elapsed=to;return Iap.frame(3,0,0,Iap.SET_STATE_INFO);
+        }
+        if(p.length<3 || Iap.u(p[0])!=4 || p[1]!=0)throw new IOException("unsupported lingo");
         tick();int cmd=Iap.u(p[2]);
         switch(cmd){
             case Iap.POSITION:return response(cmd,number(index));

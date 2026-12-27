@@ -88,7 +88,7 @@ start() {
   ./gradlew -q :app:assembleDebug :app:assembleDebugAndroidTest
   adb_ install -r app/build/outputs/apk/debug/app-debug.apk
   adb_ install -r app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk
-  adb_ shell am start -n org.podbahn.app/.MainActivity >/dev/null
+  adb_ shell am start -n org.podbahn.app/.PlayerActivity >/dev/null
   echo "Ready on $serial. In Android Studio pick it from the device list."
 }
 
