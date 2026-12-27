@@ -160,7 +160,6 @@ public final class MacHarness {
             this.product=product; this.bridge=bridge; this.usb=usb; this.disks=disks;
         }
         public void switchAfterEject() throws IOException {
-            if (product!=ClassicSwitch.PRODUCT) throw new IOException("Classic only");
             String bus=null, address=null;
             List<ClassicSwitch.Config> configs=new ArrayList<>();
             int active=-1;
@@ -188,7 +187,7 @@ public final class MacHarness {
             }
             if (matches!=1) throw new IOException("no single HID configuration");
             if (bus==null) throw new IOException("the USB helper did not identify the device");
-            ClassicSwitch.checkDescriptors(product,active,target,hid,configs);
+            ClassicSwitch.checkDescriptors(active,target,hid,configs);
             for (String line:run(disks))
                 if (!line.trim().isEmpty())
                     throw new IOException("an external disk is still attached; eject the iPod and unplug other drives");

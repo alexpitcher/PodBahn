@@ -75,9 +75,9 @@ The extended test keeps the session open for about ten seconds after setup. Use 
 
 Check the instrumentation summary for `OK (1 test)`, no assumption failure and the expected stage. An ADB exit code alone is insufficient. In a second terminal, `adb logcat -s PodBahnTest:I` can show stage messages. Clear old results from your interpretation by checking timestamps. Do not upload raw logs.
 
-## 5. Optional Classic storage transition
+## 5. Optional storage transition
 
-**This changes the USB configuration.** Only consider it for a directly attached Classic reporting `05ac:1261`, with an active storage configuration and a separate verified candidate containing HID interrupt input and audio capture without storage.
+**This changes the USB configuration.** Only consider it for a directly attached Apple device (any product ID) with an active storage configuration and a separate verified candidate containing HID interrupt input and audio capture without storage. The product ID is not part of the explicit engineering check; the descriptor shape is. Automatic switching by the normal launcher remains restricted to the Classic.
 
 - Eject the disk safely in Android and verify it is unmounted. Stop if the OS cannot confirm ejection, another host has access, the device disappears or the configuration changes unexpectedly.
 - Do not use USB passthrough for this path. PodBahn can check only the removable volumes visible to Android. It cannot establish that another computer has released the disk.

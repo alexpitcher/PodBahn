@@ -121,7 +121,7 @@ CLASSIC = {"pid": 0x1261, "bus": 1, "address": 4, "active": 1, "configs": {
 }}
 
 
-class ClassicOnly(Compiled):
+class RealUsbHelper(Compiled):
     """The real usb_mode.py against a spy backend. Each case counts configuration writes."""
 
     def setUp(self):
@@ -157,8 +157,9 @@ class ClassicOnly(Compiled):
         self.expect(self.switch(), 0, "Configuration 1 -> 2")
         self.assertEqual(["2"], self.writes())
 
-    def test_other_product(self):
-        self.refused("Classic only", [dict(CLASSIC, pid=0x9999)], product="9999")
+    def test_other_product_with_the_same_shape_is_written_once(self):
+        self.expect(self.switch([dict(CLASSIC, pid=0x9999)], product="9999"), 0, "Configuration 1 -> 2")
+        self.assertEqual(["2"], self.writes())
 
     def test_malformed_product(self):
         for product in ("126", "12611", "zzzz", "0x1261", ""):
@@ -194,9 +195,7 @@ class ClassicOnly(Compiled):
         return subprocess.run(command, capture_output=True, text=True, env=self.stub([device]), timeout=30)
 
     def test_direct_helper_refuses(self):
-        other = dict(CLASSIC, pid=0x9999)
         for text, args, device in (
-                ("Classic only", ["9999", "set", "2", "1", "4", "1"], other),
                 ("set needs", ["1261", "set", "2"], CLASSIC),
                 ("four hex digits", ["12610", "set", "2", "1", "4", "1"], CLASSIC),
                 ("unexpected source or target", ["1261", "set", "1", "1", "4", "1"], CLASSIC),
@@ -209,17 +208,20 @@ class ClassicOnly(Compiled):
         self.expect(self.direct("9999", "describe", device=dict(CLASSIC, pid=0x9999)), 0, "DEVICE 9999 1 4")
         self.assertEqual([], self.writes())
 
+    def test_other_models_can_also_be_set(self):
+        other = dict(CLASSIC, pid=0x9999)
+        self.expect(self.direct("9999", "set", "2", "1", "4", "1", device=other), 0, "ACTIVE 2")
+        self.assertEqual(["2"], self.writes())
+
     @unittest.skipUnless(bash(), "no bash")
-    def test_shell_override_refuses_before_doing_anything(self):
-        for pid, text in (("9999", "Classic (05ac:1261) only"), ("12x1", "four hex digits")):
-            with self.subTest(pid=pid):
-                env = dict(self.stub([CLASSIC]), PODBAHN_PID=pid, XDG_CACHE_HOME=self.case.name,
-                           JAVA_HOME=str(Path(self.case.name) / "no jdk"))
-                result = subprocess.run([bash(), "scripts/mac-harness.sh", "switch", "--ejected"],
-                                        cwd=ROOT, capture_output=True, text=True, env=env, timeout=30)
-                self.expect(result, 2, text)
-                self.assertFalse((Path(self.case.name) / "podbahn").exists())
-                self.assertEqual([], self.writes())
+    def test_shell_override_refuses_a_malformed_pid_before_doing_anything(self):
+        env = dict(self.stub([CLASSIC]), PODBAHN_PID="12x1", XDG_CACHE_HOME=self.case.name,
+                   JAVA_HOME=str(Path(self.case.name) / "no jdk"))
+        result = subprocess.run([bash(), "scripts/mac-harness.sh", "switch", "--ejected"],
+                                cwd=ROOT, capture_output=True, text=True, env=env, timeout=30)
+        self.expect(result, 2, "four hex digits")
+        self.assertFalse((Path(self.case.name) / "podbahn").exists())
+        self.assertEqual([], self.writes())
 
 
 def alive(pid):

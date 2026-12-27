@@ -63,7 +63,8 @@ final class ConnectPlan {
             if (ids.size()>1) return blocked(Block.AMBIGUOUS);
             return new ConnectPlan(null,active.id,ids.get(0),false,capture(active));
         }
-        if (seen.product!=ClassicSwitch.PRODUCT) return blocked(Block.STORAGE_UNSUPPORTED);
+        // Automatic mode changes stay limited to the previously supported Classic.
+        if (seen.product!=0x1261) return blocked(Block.STORAGE_UNSUPPORTED);
         if (seen.passthrough) return blocked(Block.STORAGE_PASSTHROUGH);
         ClassicSwitch.Config target=null;
         int targets=0, iface=-1;

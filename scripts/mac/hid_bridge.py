@@ -5,7 +5,10 @@ root is needed. Lines on stdin are "W <hex>" or "R <milliseconds>".
 """
 import sys
 
-import hid
+try:
+    import hidraw as hid  # Linux: keep the kernel HID driver attached
+except ImportError:
+    import hid
 
 
 def say(line):

@@ -17,7 +17,6 @@ import re
 import sys
 
 AVD = "podbahn-usb"
-CLASSIC = "1261"
 
 
 def version(text, pattern):
@@ -67,8 +66,7 @@ def assess(data):
         return result("usb", "ambiguous", "Unplug other Apple devices, then probe again.")
     # A listed flag and a visible device say nothing about whether passthrough will work.
     return result("ready", f"ready to try, passthrough untested (05ac:{products[0]})",
-                  f"Eject the iPod, then run: bash scripts/mac-emulator.sh start {products[0]}"
-                  + ("" if products[0] == CLASSIC else " (not a Classic: read-only checks only)"))
+                  f"Eject the iPod, then run: bash scripts/mac-emulator.sh start {products[0]}")
 
 
 SECRETS = (

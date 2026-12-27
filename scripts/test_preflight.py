@@ -51,7 +51,7 @@ class Decisions(unittest.TestCase):
         self.assertIn("untested", found["result"])
         self.assertIn("start 1261", found["next"])
         other = preflight.assess({**READY, "usb": "Apple USB 05ac:1209, configurations=2"})
-        self.assertIn("not a Classic", other["next"])
+        self.assertIn("start 1209", other["next"])
 
 
 class Redaction(unittest.TestCase):

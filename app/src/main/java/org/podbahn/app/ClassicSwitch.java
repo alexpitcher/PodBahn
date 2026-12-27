@@ -4,9 +4,10 @@ import java.io.IOException;
 import java.util.ArrayList;
 import java.util.List;
 
-/** The refusal rules for the guarded Classic mode change, free of Android types. */
+/** The refusal rules for the guarded mode change, free of Android types. Any Apple product ID
+ *  is accepted; only the descriptor shape (storage in active, HID input + audio capture and no
+ *  storage in target) decides whether a switch is allowed. */
 final class ClassicSwitch {
-    static final int PRODUCT=0x1261;
 
     static final class Endpoint {
         final int direction, type, attributes, packet;
@@ -25,10 +26,12 @@ final class ClassicSwitch {
         Config(int id) { this.id=id; }
     }
 
-    /** Active must hold storage; target must hold HID input and audio capture, and no storage. */
-    static void checkDescriptors(int product,int active,int target,int hid,List<Config> configs)
+    /** Active must hold storage; target must hold HID input and audio capture, and no storage.
+     *  Any Apple product ID is accepted here; the caller still checks vendor ID and that exactly
+     *  one matching device is present. */
+    static void checkDescriptors(int active,int target,int hid,List<Config> configs)
             throws IOException {
-        if (product!=PRODUCT || target<=0) throw new IOException("Classic only");
+        if (target<=0) throw new IOException("no candidate configuration");
         boolean disk=false, found=false, input=false, capture=false;
         for (Config config : configs) {
             if (config.id==target) found=true;

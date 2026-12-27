@@ -1,6 +1,6 @@
 #!/usr/bin/env bash
 # Drive a USB iPod from a Mac with PodBahn's own protocol code. See docs/mac-testing.md.
-#   bash scripts/mac-harness.sh switch --ejected   leave disk mode (Classic 05ac:1261), then basic check
+#   bash scripts/mac-harness.sh switch --ejected   leave disk mode, then basic check
 #   bash scripts/mac-harness.sh basic [--power] [--next]
 #   bash scripts/mac-harness.sh read [--albums]
 #   bash scripts/mac-harness.sh self-test          no iPod needed
@@ -17,11 +17,9 @@ if [[ ${1:-} == self-test ]]; then
 fi
 
 # Refuse a wrong identity before compiling, installing or touching anything.
+# switch works for any product ID; the descriptor-shape check in ClassicSwitch is the real gate.
 pid="${PODBAHN_PID:-1261}"
 [[ $pid =~ ^[0-9a-fA-F]{4}$ ]] || { echo "PODBAHN_PID must be four hex digits" >&2; exit 2; }
-if [[ ${1:-} == switch && $pid != 1261 ]]; then
-  echo "switch is for the iPod Classic (05ac:1261) only; read and basic work for other models" >&2; exit 2
-fi
 
 jdk="${JAVA_HOME:-}"
 studio="/Applications/Android Studio.app/Contents/jbr/Contents/Home"

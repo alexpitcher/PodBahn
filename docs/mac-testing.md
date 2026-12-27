@@ -58,7 +58,7 @@ The self-test needs no iPod. Then plug in the iPod, eject it in Finder, unplug a
 bash scripts/mac-harness.sh switch --ejected
 ```
 
-This is for a Classic (`05ac:1261`) in disk mode. It applies the same [rules](../app/src/main/java/org/podbahn/app/ClassicSwitch.java) as the Android switch, refuses while `diskutil` lists any external disk, requests the new configuration once and runs the basic version check. Unplugging returns the iPod to normal.
+This works for any Apple product ID in disk mode, not only the Classic (`05ac:1261`) — the actual gate is the descriptor shape (storage in the active configuration, HID input plus audio capture and no storage in the target), not the product ID. It applies the same [rules](../app/src/main/java/org/podbahn/app/ClassicSwitch.java) as the Android switch, refuses while `diskutil` lists any external disk, requests the new configuration once and runs the basic version check. Unplugging returns the iPod to normal.
 
 If the first check already showed HID without storage as the active mode, skip the switch. Then, one at a time:
 
@@ -68,7 +68,7 @@ bash scripts/mac-harness.sh read --albums
 bash scripts/mac-harness.sh basic --next
 ```
 
-For a different product ID set `PODBAHN_PID` to its four hex digits. `switch` stays Classic only.
+For a different product ID set `PODBAHN_PID` to its four hex digits. `switch` works for it too, as long as its descriptors have the same shape.
 
 The harness covers identification, remote control, current track and albums. It does not cover audio, artwork, authentication or anything Android does (permission, MediaSession, focus). A pass here is evidence about the protocol and this iPod, not about the Eonon.
 
@@ -87,5 +87,3 @@ python scripts/test_harness.py
 ```
 
 This needs Python 3 and a JDK 17 or newer (`JAVA_HOME` or `javac` on `PATH`). It uses a fake iPod and stub USB modules, installs nothing and touches no device. `scripts/mac/sources.txt` lists the Android-free classes the harness compiles.
-
-Only the Classic (`05ac:1261`) can be switched. `PODBAHN_PID` selects another model for `read` and `basic`, which never change its configuration.

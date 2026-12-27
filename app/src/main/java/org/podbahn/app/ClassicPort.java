@@ -56,10 +56,10 @@ final class ClassicPort implements BootSequence.Port {
     }
     public void switchAfterEject() throws IOException {
         check();
-        if (device.getProductId()!=ClassicSwitch.PRODUCT || config<=0) throw new IOException("Classic only");
+        if (config<=0) throw new IOException("no candidate configuration");
         int matches=0;
         for (UsbDevice d:manager.getDeviceList().values())
-            if (d.getVendorId()==0x05ac && d.getProductId()==ClassicSwitch.PRODUCT) matches++;
+            if (d.getVendorId()==0x05ac && d.getProductId()==device.getProductId()) matches++;
         ClassicSwitch.checkSole(matches);
         UsbDeviceConnection usb=manager.openDevice(device);
         try {
@@ -73,7 +73,7 @@ final class ClassicPort implements BootSequence.Port {
                 if (cfg.getId()==config) target=cfg;
                 configs.add(describe(cfg));
             }
-            ClassicSwitch.checkDescriptors(device.getProductId(),active,config,iface,configs);
+            ClassicSwitch.checkDescriptors(active,config,iface,configs);
             for (StorageVolume vol:context.getSystemService(StorageManager.class).getStorageVolumes())
                 if (vol.isRemovable()) ClassicSwitch.checkRemovableVolume(vol.getState());
             if (probe.activeConfiguration()!=active || !usb.setConfiguration(target) ||

@@ -23,10 +23,10 @@ On an Android device or head unit: install, plug the iPod in, allow the two prom
 | | State |
 |---|---|
 | Connect, permission, now playing, controls, seek, library, Cover Flow, detach and replug | Pass on an emulator against a scripted iPod |
-| Real iPod: identification and remote control | Untested |
-| Real iPod: sound | Untested. The screen says "Control only", with the reason, when no audio route exists |
+| Real iPod: identification and remote control | Nano 2G: basic identification and command submission observed on WSL; Extended Interface refused without authentication. Playback not confirmed. |
+| Real iPod: sound | Nano 2G captured audio was silent; audible playback remains unverified. The screen says "Control only", with the reason, when no audio route exists |
 | Real iPod: seek | Untested, and may be refused: other implementations require accessory authentication for it. The bar then stops being draggable |
-| Mac USB passthrough to the emulator | Untested; macOS may keep the device |
+| Mac USB passthrough to the emulator | Untested on macOS; Windows emulator attachment failed in bench trials |
 | Playback with another app in front | Not supported; Android silences the capture in the background |
 | iPods that demand authentication | Not supported; the app says so |
 | Eonon head unit, BMW buttons, ignition cycles | Untested |
@@ -45,7 +45,7 @@ On an Android device or head unit: install, plug the iPod in, allow the two prom
 
 Open the repository root in Android Studio, let Gradle sync, select **app** and run on a landscape emulator. Press **Try the demo**. It is labelled as a demo, makes no sound and is never mixed with a connected iPod.
 
-The initial target is an Eonon E39X7A at 1024 × 600 and a stock sixth-generation Classic. Android 8.0 is the minimum. The Classic's capacity and firmware should be recorded from the actual unit. Nano 3G, Mini and iPhone 3GS are additional test candidates. The optional storage transition currently recognises only the Classic product ID described in the [USB guide](docs/car-usb.md).
+The initial target is an Eonon E39X7A at 1024 × 600 and a stock sixth-generation Classic. Android 8.0 is the minimum. The Classic's capacity and firmware should be recorded from the actual unit. Nano 3G, Mini and iPhone 3GS are additional test candidates. The explicit engineering storage transition checks Apple USB descriptors (the automatic launcher remains Classic-only) as described in the [USB guide](docs/car-usb.md). See the [nano 2G test results](docs/authentication.md) for the limits of accessory control.
 
 ## Build and evidence
 

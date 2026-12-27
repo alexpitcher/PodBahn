@@ -1,19 +1,19 @@
-"""Read descriptors, or request a configuration once on an iPod Classic.
+"""Read descriptors, or request a configuration once on an Apple USB device.
 
     usb_mode.py PID describe
-    usb_mode.py 1261 set TARGET BUS ADDRESS ACTIVE
+    usb_mode.py PID set TARGET BUS ADDRESS ACTIVE
 
-"describe" is read-only and works for any Apple product ID. "set" refuses anything
-but the Classic, and needs the bus, address and active configuration that "describe"
-reported, so a replaced or changed device is left alone. The ejection and disk gates
-live in MacHarness; do not call "set" by hand. Never detaches a driver.
+"describe" is read-only and works for any Apple product ID. "set" works for any
+product ID too; the descriptor-shape check (storage in the active configuration,
+HID input plus audio capture and no storage in the target) is what gates it, not
+the product ID itself. It needs the bus, address and active configuration that
+"describe" reported, so a replaced or changed device is left alone. The ejection
+and disk gates live in MacHarness; do not call "set" by hand. Never detaches a driver.
 """
 import re
 import sys
 
 import libusb_package
-
-CLASSIC = 0x1261
 
 
 class Refused(Exception):
@@ -31,8 +31,6 @@ def run(argv):
     if action not in ("describe", "set"):
         raise Refused("unknown action")
     if action == "set":
-        if product != CLASSIC:
-            raise Refused("Classic only")
         if len(argv) != 6 or not all(value.isdecimal() for value in argv[2:]):
             raise Refused("set needs TARGET BUS ADDRESS ACTIVE from describe")
     found = list(libusb_package.find(find_all=True, idVendor=0x05AC, idProduct=product))
