@@ -6,6 +6,9 @@ PodBahn is a native Android USB accessory for legacy iPods. The goal is to plug 
 
 **Current build** — PodBahn opens as the player. Plug in an iPod, allow USB access and it shows the real track, with play/pause, previous, next, seek, library, Cover Flow and USB audio. All of that is tested against a scripted iPod only. **No physical iPod or head unit has run it yet.**
 
+![Cover Flow with an album in the centre and others angled either side](docs/screenshots/cover-flow.png)
+*Cover Flow in PodBahn 0.1.0 on an Android 14 emulator. The iPod, its library and the playback are simulated.*
+
 ## First time with your iPod
 
 On a Mac, from this folder:
