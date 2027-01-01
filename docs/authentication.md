@@ -18,6 +18,12 @@ Lingo versions: general 1.06, simple remote 1.02, display remote 1.04, extended 
 ## iPod Classic
 `05ac:1261`, USB HID via usbipd-win and WSL Ubuntu, 2027-01-01. Model number and firmware were not recorded. **It also refuses Extended Interface without authentication.**
 
+Windows itself cannot switch the configuration ([#37](https://github.com/alexpitcher/PodBahn/issues/37)). The route used here:
+
+1. As administrator, `usbipd bind --busid <id>`, then `usbipd attach --wsl --busid <id>`.
+2. Make sure the disk is not mounted, then in WSL as root release `usb-storage` from the iPod's interface (`/sys/bus/usb/drivers/usb-storage/unbind`).
+3. Run `MacHarness switch --ejected` with `lsblk` standing in for `diskutil`. `hid_bridge.py` uses `hidraw` on Linux.
+
 The guarded harness switch moved it from configuration 1 to 2, after which Linux showed the HID interface and a USB sound card. Each row below was a separate run on that connection.
 
 | Sent (payload) | Reply | Meaning |
