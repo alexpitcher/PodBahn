@@ -26,7 +26,7 @@ On an Android device or head unit: install, plug the iPod in, allow the two prom
 | | State |
 |---|---|
 | Connect, permission, now playing, controls, seek, library, Cover Flow, detach and replug | Pass on an emulator against a scripted iPod |
-| Real iPod: identification and remote control | Nano 2G: basic identification and command submission observed on WSL; Extended Interface refused without authentication. Playback not confirmed. |
+| Real iPod: identification and remote control | Classic and nano 2G over WSL: Extended Interface refused without authentication, so no tracks, browsing or seek. Simple Remote handshake accepted. Playback not confirmed. [Details](docs/authentication.md) |
 | Real iPod: sound | Nano 2G captured audio was silent; audible playback remains unverified. The screen says "Control only", with the reason, when no audio route exists |
 | Real iPod: seek | Untested, and may be refused: other implementations require accessory authentication for it. The bar then stops being draggable |
 | Mac USB passthrough to the emulator | Untested on macOS; Windows emulator attachment failed in bench trials |
