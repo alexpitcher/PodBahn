@@ -33,7 +33,7 @@ The guarded harness switch moved it from configuration 1 to 2, after which Linux
 
 The iPod showed an "accessory is not supported" message during the session. Which exchange caused it was not established. No library content was read.
 
-**Playback and audio.** After `00 01 02`, one Play/Pause tap was sent with the Simple Remote (`02 00 01`, then `02 00 00`), the USB sound card was recorded for 10 seconds at 44.1 kHz stereo, and a second tap was sent. Every sample was zero, as it was before the first tap. Nothing acknowledges the tap and the iPod screen was not recorded, so this does not establish whether the iPod played. No digital audio rate was negotiated. The audio was only measured, not saved.
+**Playback and audio.** After `00 01 02`, one Play/Pause tap was sent with the Simple Remote (`02 00 01`, then `02 00 00`), the USB sound card was recorded for 10 seconds at 44.1 kHz stereo, and a second tap was sent. Every sample was zero, as it was before the first tap. The owner then reported that the iPod was playing, so the Simple Remote does control it without authentication. Which of the two taps started it was not established. A further 8 second recording made while it was playing was also all zeros, and a third tap was sent to pause it. So no audio arrived over USB with this handshake, in which no digital audio rate is negotiated. The audio was only measured, not saved.
 
 So on this unit, over USB and without a coprocessor, the app cannot read tracks, browse or seek. The Android app has not been run against it. From the code, it would probably report that the iPod did not connect rather than that it requires authentication, because a status 7 reply to `00 05` is not recognised as an authentication demand.
 
