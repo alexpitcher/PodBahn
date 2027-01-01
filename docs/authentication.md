@@ -173,4 +173,12 @@ This certificate file isn't vendored into this repository (pyPodControl carries 
 
 With the real certificate, `FakeAuthHarness` went on to exercise `CarLibrary` (unmodified, production code) over the authenticated session: `reset()`, then `count()`/`page()` for every category. All returned genuine data from the device's actual library — 2 playlists, 4 artists, 16 albums, 29 genres, 171 tracks, 4 composers, with real names (artists including Muse and The Strokes, albums including *Drones* and *Absolution*). `select(TRACK, 0)` followed by `play(0)` actually started playback: a `PlayerSession` refresh immediately after showed track #9, "Aftermath" by Muse from *Drones*, `playing=true`.
 
-This confirms the whole stack — `CarLink`'s handshake and command framing, `CoprocessorAuth`'s real (unmodified) certificate/signature exchange, `CarLibrary`'s database browsing, `PlayerSession`'s now-playing state — works against this real, RepriseOS-patched hardware once given a genuinely Apple-signed certificate, with a merely well-formed (not cryptographically valid) signature. Remaining: carry this from the bench harness into `BootSequence`'s real app integration path, and decide how the shipped app is meant to obtain a certificate (a real coprocessor via `CoprocessorAuth`, or some other source) for a non-bench, non-RepriseOS deployment.
+This confirms the whole stack — `CarLink`'s handshake and command framing, `CoprocessorAuth`'s real (unmodified) certificate/signature exchange, `CarLibrary`'s database browsing, `PlayerSession`'s now-playing state — works against this real, RepriseOS-patched hardware once given a genuinely Apple-signed certificate, with a merely well-formed (not cryptographically valid) signature.
+
+## Accessory authentication in the app
+
+`LiveController` uses a certificate at `app/src/main/assets/accessory_cert.bin`, if present, to authenticate automatically (via `ReplayAuthBus` and the existing `CoprocessorAuth` exchange) instead of connecting unauthenticated. Without that file, nothing changes: the app behaves exactly as it always has.
+
+This only gets you anywhere on an iPod whose firmware has had its signature check patched to always succeed (for example RepriseOS's `iap-auth-bypass` extension on the Classic, see above) — the certificate still has to be genuinely Apple-issued, but the signature over the challenge does not, since the patched firmware never actually checks it. A stock iPod performs a real signature check and will refuse the connection regardless.
+
+PodBahn does not supply a certificate. If your device needs one, provide your own `accessory_cert.bin` before building.

@@ -28,6 +28,17 @@ internal class LiveController(context: Context, private val hardware: Hardware, 
     private val app = context.applicationContext
     private val main = Handler(Looper.getMainLooper())
 
+    /** Bundled at assets/accessory_cert.bin on branches that carry one; absent on main,
+     * where this always returns null and the app behaves exactly as without it. */
+    private val replayAuth: AccessoryAuth? by lazy {
+        try {
+            val cert = app.assets.open("accessory_cert.bin").use { it.readBytes() }
+            CoprocessorAuth(ReplayAuthBus(cert, 0x200))
+        } catch (e: IOException) {
+            null
+        }
+    }
+
     var ui by mutableStateOf(IDLE)
         private set
 
@@ -253,7 +264,7 @@ internal class LiveController(context: Context, private val hardware: Hardware, 
             while (true) {
                 if (current.cancelled) { link.close(); return }
                 val (rate, seeking) = offers[offer]
-                link.configure(null, rate != 0)
+                link.configure(replayAuth, rate != 0)
                 if (seeking) link.offerSeeking()
                 val source = CarSource(app, current.worker, link, health)
                 source.listen(listener(current, source))
