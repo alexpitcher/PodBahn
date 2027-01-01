@@ -15,6 +15,34 @@ iPod nano 2nd generation (MA477, firmware 1.1.3, `05ac:1260`), USB HID, 2026-12-
 
 Lingo versions: general 1.06, simple remote 1.02, display remote 1.04, extended 1.10, digital audio 1.02. See the follow-up trials below for two more models. Serial transport and Display Remote commands were untested in this run.
 
+## iPod Classic
+`05ac:1261`, USB HID via usbipd-win and WSL Ubuntu, 2027-01-01. Model number and firmware were not recorded. **It also refuses Extended Interface without authentication.**
+
+Windows itself cannot switch the configuration ([#37](https://github.com/alexpitcher/PodBahn/issues/37)). The route used here:
+
+1. As administrator, `usbipd bind --busid <id>`, then `usbipd attach --wsl --busid <id>`.
+2. Make sure the disk is not mounted, then in WSL as root release `usb-storage` from the iPod's interface (`/sys/bus/usb/drivers/usb-storage/unbind`).
+3. Run `MacHarness switch --ejected` with `lsblk` standing in for `diskutil`. `hid_bridge.py` uses `hidraw` on Linux.
+
+The guarded harness switch moved it from configuration 1 to 2, after which Linux showed the HID interface and a USB sound card. Each row below was a separate run on that connection.
+
+| Sent (payload) | Reply | Meaning |
+|---|---|---|
+| `00 01 02`, `00 0F 02` | Simple Remote version 1.02 | accepted without authentication; no button was pressed |
+| `00 01 04`, `00 05` | `00 02 07 05` | legacy identify; enter mode: status 7, not authenticated |
+| `00 01 04`, `00 0F 04` | version 1.13 | the lingo answers a version query, but command `04 00 1E` was then refused with status 4 |
+| `00 13` lingoes `19`, `11` or `0D`, options 0 | `00 02 04 13` | refused with status 4 |
+| `00 13` lingoes `11`, options 2, device ID `0x200` | `00 02 04 13` | refused; unlike the nano 2G, no `00 14` followed |
+| `00 05` after the refused `00 13` with lingoes `19` or `11` | `00 02 07 05` | status 7 |
+| `00 01 03`, `00 0F 03` | Display Remote version 1.05 | handshake accepted |
+| `03 0C 00`, `03 0C 01`, `03 0F`, `03 14` | `03 00 04 ..` | Display Remote queries refused with status 4 |
+
+The iPod showed an "accessory is not supported" message during the session. Which exchange caused it was not established. No library content was read.
+
+**Playback and audio.** After `00 01 02`, one Play/Pause tap was sent with the Simple Remote (`02 00 01`, then `02 00 00`), the USB sound card was recorded for 10 seconds at 44.1 kHz stereo, and a second tap was sent. Every sample was zero, as it was before the first tap. The owner then reported that the iPod was playing, so the Simple Remote does control it without authentication. Which of the two taps started it was not established. A further 8 second recording made while it was playing was also all zeros, and a third tap was sent to pause it. So no audio arrived over USB with this handshake, in which no digital audio rate is negotiated. The audio was only measured, not saved.
+
+So on this unit, over USB and without a coprocessor, the app cannot read tracks, browse or seek. The Android app has not been run against it. From the code, it would probably report that the iPod did not connect rather than that it requires authentication, because a status 7 reply to `00 05` is not recognised as an authentication demand.
+
 ## Handshake
 `00 13` (options 2) -> ACK -> iPod `00 14` -> certificate `00 15 02 00 section max data`, each section but the last ACKed -> `00 16 00` -> iPod may send `00 27` (answer `00 28`) -> `00 17 challenge[20] retry` -> `00 18 signature` -> `00 19 00`.
 
@@ -39,7 +67,7 @@ Parts: 30-pin dock breakout cable, 3.3 V USB-serial adapter, accessory-identify 
 
 ## Test log for 26 December 2026
 
-The target is native browsing and playback on stock firmware. The nano switched USB modes repeatedly without rebooting through usbipd-win and WSL Ubuntu. Full library control over USB HID remains blocked at authentication on this unit. No result here establishes how a stock Classic or mini behaves.
+The target is native browsing and playback on stock firmware. The nano switched USB modes repeatedly without rebooting through usbipd-win and WSL Ubuntu. Full library control over USB HID remains blocked at authentication on this unit. No result in this log establishes how a stock Classic or mini behaves; see the Classic section above.
 
 ### Host and device observations
 

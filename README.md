@@ -4,7 +4,7 @@
 
 PodBahn is a native Android USB accessory for legacy iPods. The goal is to plug a stock iPod into the head unit with one data cable, browse its library and control playback from the car. The iPod owns playback. PodBahn does not scan the disk for music.
 
-**Current build** — PodBahn opens as the player. Plug in an iPod, allow USB access and it shows the real track, with play/pause, previous, next, seek, library, Cover Flow and USB audio. All of that is tested against a scripted iPod only. **No physical iPod or head unit has run it yet.**
+**Current build** — PodBahn opens as the player. Plug in an iPod, allow USB access and it shows the real track, with play/pause, previous, next, seek, library, Cover Flow and USB audio. The Android app has been tested against a scripted iPod only: **no physical iPod or head unit has run the app yet.** Separate bench tools have talked to real iPods, including a Classic, and found that they refuse library access without accessory authentication.
 
 ![Cover Flow with an album in the centre and others angled either side](docs/screenshots/cover-flow.png)
 *Cover Flow in PodBahn 0.1.0 on an Android 14 emulator. The iPod, its library and the playback are simulated.*
@@ -26,12 +26,12 @@ On an Android device or head unit: install, plug the iPod in, allow the two prom
 | | State |
 |---|---|
 | Connect, permission, now playing, controls, seek, library, Cover Flow, detach and replug | Pass on an emulator against a scripted iPod |
-| Real iPod: identification and remote control | Nano 2G: basic identification and command submission observed on WSL; Extended Interface refused without authentication. Playback not confirmed. |
-| Real iPod: sound | Nano 2G captured audio was silent; audible playback remains unverified. The screen says "Control only", with the reason, when no audio route exists |
+| Real iPod: identification and remote control | Classic and nano 2G over WSL: Extended Interface refused without authentication, so no tracks, browsing or seek. Classic plays and pauses from the Simple Remote; nano playback not confirmed. [Details](docs/authentication.md) |
+| Real iPod: sound | Classic and nano 2G: USB audio captured without authentication was silent. The screen says "Control only", with the reason, when no audio route exists |
 | Real iPod: seek | Untested, and may be refused: other implementations require accessory authentication for it. The bar then stops being draggable |
 | Mac USB passthrough to the emulator | Untested on macOS; Windows emulator attachment failed in bench trials |
 | Playback with another app in front | Not supported; Android silences the capture in the background |
-| iPods that demand authentication | Not supported; the app says so |
+| iPods that demand authentication | Not supported. The app is meant to say so, but would probably report a Classic as failing to connect |
 | Eonon head unit, BMW buttons, ignition cycles | Untested |
 
 ## Start here
