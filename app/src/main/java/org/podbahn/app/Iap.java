@@ -89,6 +89,12 @@ public final class Iap {
         return Arrays.copyOfRange(f,header,f.length-1);
     }
     public static int u(byte b){return b&255;}
+    /** Bench debug only: hex-dump a payload for diagnosing a live handshake. */
+    public static String hexDebug(byte[] p) {
+        StringBuilder s=new StringBuilder();
+        for (byte b:p) s.append(String.format("%02x ",b&255));
+        return s.toString();
+    }
     public static long number(byte[] p,int offset){
         if(offset<0 || p.length-offset<4) throw new IllegalArgumentException("truncated integer");
         return ((long)u(p[offset])<<24)|((long)u(p[offset+1])<<16)|((long)u(p[offset+2])<<8)|u(p[offset+3]);
