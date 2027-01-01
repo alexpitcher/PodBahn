@@ -1,5 +1,7 @@
 package org.podbahn.app;
 
+import java.nio.file.Files;
+import java.nio.file.Paths;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -36,13 +38,23 @@ public final class FakeAuthHarness {
             System.out.print("HID reports:\n"+layout.summary());
             CarLink link=new CarLink(io, framing(layout,HidReportLayout.Direction.INPUT),
                 framing(layout,HidReportLayout.Direction.OUTPUT));
-            // 1216 bytes: several full 128-byte pages plus a short final one, like a real cert.
-            // -Dpodbahn.authKind=1|2 writes that byte as certificate byte 0, a guess at
-            // whatever field selects verifier kind 1 (RSA) vs 2 (alternate).
-            int kindMarker=Integer.getInteger("podbahn.authKind",-1);
-            int certLength=Integer.getInteger("podbahn.certLength",1216);
-            System.out.println("kindMarker="+kindMarker+" certLength="+certLength);
-            CoprocessorAuth auth=new CoprocessorAuth(new FakeAuthBus(certLength,0x200,kindMarker));
+            // -Dpodbahn.certFile=PATH loads real (if not Apple-signed) certificate bytes,
+            // e.g. a self-signed DER blob, instead of plain filler. Otherwise falls back
+            // to a 1216-byte filler certificate; -Dpodbahn.authKind=1|2 writes that byte
+            // as certificate byte 0, a guess at whatever field selects verifier kind
+            // 1 (RSA) vs 2 (alternate).
+            String certFile=System.getProperty("podbahn.certFile");
+            CoprocessorAuth auth;
+            if (certFile!=null) {
+                byte[] cert=Files.readAllBytes(Paths.get(certFile));
+                System.out.println("certFile="+certFile+" certLength="+cert.length);
+                auth=new CoprocessorAuth(new FakeAuthBus(cert,0x200));
+            } else {
+                int kindMarker=Integer.getInteger("podbahn.authKind",-1);
+                int certLength=Integer.getInteger("podbahn.certLength",1216);
+                System.out.println("kindMarker="+kindMarker+" certLength="+certLength);
+                auth=new CoprocessorAuth(new FakeAuthBus(certLength,0x200,kindMarker));
+            }
             link.configure(auth,false);
             try {
                 int version=link.identify();
