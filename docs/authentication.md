@@ -13,7 +13,7 @@ iPod nano 2nd generation (MA477, firmware 1.1.3, `05ac:1260`), USB HID, 2026-12-
 | `00 13` lingoes `11`, options 2, device ID `0x200` | `00 02 00 13`, `00 14` | iPod asks for authentication info |
 | `00 01 02` (legacy, Simple Remote) | version 1.02 | accepted without authentication |
 
-Lingo versions: general 1.06, simple remote 1.02, display remote 1.04, extended 1.10, digital audio 1.02. Other models, firmware and serial transport are untested. Display Remote commands were not tested.
+Lingo versions: general 1.06, simple remote 1.02, display remote 1.04, extended 1.10, digital audio 1.02. See the follow-up trials below for two more models. Serial transport and Display Remote commands were untested in this run.
 
 ## iPod Classic
 `05ac:1261`, USB HID via usbipd-win and WSL Ubuntu, 2027-01-01. Model number and firmware were not recorded. **It also refuses Extended Interface without authentication.**
@@ -99,3 +99,38 @@ The three reader tests, the intermediate 70-test Java run and the two serial tes
 For the PR, Gradle 8.13 failed to create the Android unit test task on Java 25. With Java 21, `./gradlew testDebugUnitTest` succeeded (153 tests reported). `python -B -m unittest discover -s scripts` passed 42 tests. These runs used no live iPod.
 
 The next hardware check is to record the stock model, firmware and available interfaces before considering a mode change. Verify library browsing, track selection, playback state and audible output independently. The coprocessor and serial implementations still need platform integration and hardware validation. No firmware changes are planned.
+
+## Follow-up USB trials on 27 December 2026
+
+All three devices returned status 7 when asked to enter Extended Interface over USB. The results apply to the firmware versions tested. The mini and Classic remain untested.
+
+| Device | Model | Firmware | USB ID | General | Simple Remote | Display Remote | Extended | Digital Audio |
+|---|---|---|---|---|---|---|---|---|
+| nano 2G | MA477 | 1.1.3 | 05ac:1260 | 1.06 | 1.02 | 1.04 | 1.10 | 1.02 |
+| nano 3G, 8 GB | MB249 | 1.1.3 | 05ac:1262 | 1.07 | 1.02 | 1.05 | 1.13 | 1.03 |
+| iPhone 3GS | MC131B | 6.1.6 | 05ac:1294 | 1.09 | 1.03 | 1.05 | 1.14 | 1.02 |
+
+The last five columns show the protocol versions each device reported. A version response alone does not establish permission to use a command.
+
+### Host observations
+
+- The iPhone advertised four configurations. Windows held the device busy until a temporary usbipd driver change and device restart. Under WSL, configuration 1 exposed imaging. The phone displayed an unsupported accessory warning during testing.
+- The nano 3G advertised two configurations. Windows ejected its storage volume before attachment. WSL showed an unmounted zero-byte disk before the switch.
+- Both devices switched to configuration 2 and exposed HID and stereo USB audio. These were direct bench probes using WSL and hidraw. The Android app did not perform the switches. The iPhone lacked the storage interface required by the current app switch logic.
+- Both devices returned to Windows with sharing disabled. The nano volume remounted and was ejected again.
+
+### Selected HID payloads
+
+Both follow-up devices gave the same replies to these requests. Values are hexadecimal, with framing omitted.
+
+| Request | Reply | Observation |
+|---|---|---|
+| 00 01 04 | No reply within 3 seconds | Legacy identification |
+| 00 05 | 00 02 07 05 | Enter Extended Interface refused, status 7 |
+| 00 03 | 00 02 07 03 | Remote UI mode query refused, status 7 |
+| 04 00 1c | 04 00 01 04 00 1c | Playback status query returned status 4 |
+| 04 00 18 05 | 04 00 01 04 00 18 | Track count query returned status 4 |
+
+The firmware query (00 09) returned 00 0a 06 01 06 on the iPhone and 00 0a 01 01 03 on the nano. The two status 4 replies mean bad parameter. The evidence for an authentication requirement comes from the status 7 replies.
+
+Each two-second capture returned 352,800 bytes of stereo 44.1 kHz signed 16-bit PCM with a peak amplitude of zero. Playback was unconfirmed, so the cause of the silence remains unknown. Neither run demonstrated native library browsing, track selection or audible playback. Testing with a compatible authentication accessory remains open.
