@@ -62,6 +62,23 @@ public final class FakeAuthHarness {
                 PlayerSession.Snapshot s=new PlayerSession(link).refresh();
                 System.out.println("Now playing #"+s.index+": "+s.title+" / "+s.artist+" / "+s.album
                     +"  "+s.elapsedMs/1000+"/"+s.durationMs/1000+"s "+(s.playing?"playing":"not playing"));
+
+                CarLibrary lib=new CarLibrary(link);
+                lib.reset();
+                for (CarLibrary.Category c : CarLibrary.Category.values()) {
+                    long n=lib.count(c);
+                    System.out.println(c+": "+n+" records");
+                    if (n>0) for (String name : lib.page(c,0,(int)Math.min(n,5)))
+                        System.out.println("  "+name);
+                }
+                if (System.getProperty("podbahn.play")!=null) {
+                    lib.select(CarLibrary.Category.TRACK,0);
+                    lib.play(0);
+                    Thread.sleep(2000);
+                    PlayerSession.Snapshot s2=new PlayerSession(link).refresh();
+                    System.out.println("After play: #"+s2.index+": "+s2.title+" / "+s2.artist+" / "+s2.album
+                        +"  "+s2.elapsedMs/1000+"/"+s2.durationMs/1000+"s "+(s2.playing?"playing":"not playing"));
+                }
             } catch (Exception e) {
                 System.out.println("FAILED: "+e.getMessage());
                 if (link.state()==CarLink.State.AUTH_REQUIRED)
