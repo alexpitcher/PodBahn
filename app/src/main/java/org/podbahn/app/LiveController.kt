@@ -327,7 +327,7 @@ internal class LiveController(context: Context, private val hardware: Hardware, 
             if (current.soundProblem != null) health.route("control only: ${current.soundProblem}")
             publish(current) { it.copy(stage = Stage.LIVE, headline = "", detail = "") }
             source.probeSeeking()
-            routeAudio(current, source, 0)
+            routeAudio(current, source, SystemClock.elapsedRealtime())
         } catch (e: Exception) {
             if (current.cancelled) return
             health.end(SessionHealth.Terminal.FAILED, e)
@@ -339,12 +339,14 @@ internal class LiveController(context: Context, private val hardware: Hardware, 
         }
     }
 
-    /** The USB audio device can appear a little after the HID session. */
-    private fun routeAudio(current: Connection, source: CarSource, tries: Int) {
+    /** The USB audio device can appear a good while after the HID session, or never. */
+    private fun routeAudio(current: Connection, source: CarSource, started: Long) {
         if (current.cancelled || !source.open() || current.soundProblem != null) return sound(current, source)
         val audio = hardware.audio()
         if (audio.streams == null) {
-            if (tries < 5) current.worker.postDelayed({ routeAudio(current, source, tries + 1) }, 1000)
+            health.note("audio wait: ${audio.problem}")
+            if (SystemClock.elapsedRealtime() - started < hardware.audioAppearMillis())
+                current.worker.postDelayed({ routeAudio(current, source, started) }, 1000)
             else {
                 current.soundProblem = audio.problem
                 health.route("control only: ${audio.problem}")

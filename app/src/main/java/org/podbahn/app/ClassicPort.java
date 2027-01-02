@@ -82,6 +82,20 @@ final class ClassicPort implements BootSequence.Port {
         for (StorageVolume vol:context.getSystemService(StorageManager.class).getStorageVolumes())
             if (vol.isRemovable()) ClassicSwitch.checkRemovableVolume(vol.getState());
     }
+    private void checkReleasedSettling(long millis) throws IOException {
+        try {
+            for (long left=millis;;left-=250) {
+                try { checkReleased(); return; }
+                catch (IOException notYet) {
+                    if (left<=0) throw notYet;
+                    Thread.sleep(Math.min(250,left));
+                }
+            }
+        } catch (InterruptedException e) {
+            Thread.currentThread().interrupt();
+            throw new IOException("settle interrupted",e);
+        }
+    }
     /** Unmounting leaves the kernel's storage driver bound, and it then refuses the configuration
      *  change. A forced claim unbinds it. The connection is closed without releaseInterface,
      *  because that asks the kernel to bind the driver again. */
@@ -125,7 +139,9 @@ final class ClassicPort implements BootSequence.Port {
         if (usb==null) throw new IOException("cannot open device to switch");
         try {
             UsbHidProbe probe=new UsbHidProbe((t,r,v,i,b,ms)->usb.controlTransfer(t,r,v,i,b,b.length,ms));
-            checkReleased();
+            // The eject just sent can leave the volume state briefly stale; give it a moment
+            // to catch up rather than failing the whole attempt on one transient read.
+            checkReleasedSettling(3000);
             UsbConfiguration target=null;
             for (int k=0;k<device.getConfigurationCount();k++)
                 if (device.getConfiguration(k).getId()==config) target=device.getConfiguration(k);
