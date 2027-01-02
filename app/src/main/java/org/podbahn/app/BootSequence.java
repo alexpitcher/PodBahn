@@ -25,6 +25,9 @@ final class BootSequence {
                     try (CarLink warm=port.open()) {
                         warm.identifyBasic();
                         port.settle(25000);
+                    } catch (IOException quiet) {
+                        // It can stay silent for a while after the switch. Wait, then ask properly.
+                        port.settle(25000);
                     }
                 }
             }

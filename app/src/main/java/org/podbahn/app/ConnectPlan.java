@@ -53,6 +53,13 @@ final class ConnectPlan {
         }
         return false;
     }
+    /** A disk the host may still be picking up: no volume listed yet, or one still being checked. */
+    static boolean settling(Inspection seen) {
+        if (seen.product!=0x1261 || seen.passthrough) return false;
+        boolean disk=false;
+        for (ClassicSwitch.Config c:seen.configs) if (c.id==seen.active && storage(c)) disk=true;
+        return disk && (seen.removableVolumes.isEmpty() || seen.removableVolumes.contains("checking"));
+    }
     static ConnectPlan decide(Inspection seen) {
         ClassicSwitch.Config active=null;
         for (ClassicSwitch.Config c:seen.configs) if (c.id==seen.active) active=c;

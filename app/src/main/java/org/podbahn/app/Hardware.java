@@ -35,4 +35,8 @@ interface Hardware {
     Audio audio();
     /** How long to let the host finish mounting before trusting that storage is released. */
     default long settleMillis() { return 4000; }
+    /** How long a disk may take to be listed as a volume. */
+    default long appearMillis() { return 15000; }
+    /** How long a listed volume may take to be checked and mounted. */
+    default long checkMillis() { return 90000; }
 }
