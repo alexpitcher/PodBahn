@@ -96,12 +96,18 @@ final class AndroidHardware implements Hardware {
     @Override public Audio audio() {
         AudioDeviceInfo input=null;
         int inputs=0;
-        for (AudioDeviceInfo route:context.getSystemService(AudioManager.class).getDevices(AudioManager.GET_DEVICES_INPUTS))
+        AudioDeviceInfo[] all=context.getSystemService(AudioManager.class).getDevices(AudioManager.GET_DEVICES_INPUTS);
+        for (AudioDeviceInfo route:all)
             if (route.isSource() && UsbPcm.isUsb(route)) { input=route; inputs++; }
-        if (inputs==0) return Audio.unavailable("no USB audio input");
+        if (inputs==0) return Audio.unavailable("no USB audio input ("+all.length+" input device(s) total, types: "+inputTypes(all)+")");
         // A second USB microphone or interface makes the choice a guess.
         if (inputs>1) return Audio.unavailable("more than one USB audio input");
         AudioDeviceInfo chosen=input;
         return Audio.through(rate -> UsbPcm.open(context,chosen,null,rate));
+    }
+    private static String inputTypes(AudioDeviceInfo[] all) {
+        StringBuilder out=new StringBuilder();
+        for (AudioDeviceInfo route:all) out.append(route.getType()).append(",");
+        return out.length()==0 ? "none" : out.substring(0,out.length()-1);
     }
 }
