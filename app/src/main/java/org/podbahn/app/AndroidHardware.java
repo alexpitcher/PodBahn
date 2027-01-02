@@ -94,20 +94,27 @@ final class AndroidHardware implements Hardware {
         return context.checkSelfPermission(Manifest.permission.RECORD_AUDIO)==PackageManager.PERMISSION_GRANTED;
     }
     @Override public Audio audio() {
+        AudioManager manager=context.getSystemService(AudioManager.class);
         AudioDeviceInfo input=null;
         int inputs=0;
-        AudioDeviceInfo[] all=context.getSystemService(AudioManager.class).getDevices(AudioManager.GET_DEVICES_INPUTS);
+        AudioDeviceInfo[] all=manager.getDevices(AudioManager.GET_DEVICES_INPUTS);
         for (AudioDeviceInfo route:all)
             if (route.isSource() && UsbPcm.isUsb(route)) { input=route; inputs++; }
-        if (inputs==0) return Audio.unavailable("no USB audio input ("+all.length+" input device(s) total, types: "+inputTypes(all)+")");
+        if (inputs==0) {
+            // Android created no USB input at all: likely below the iAP layer entirely (kernel
+            // UAC binding, vendor audio policy, or a "disable USB audio routing" developer
+            // setting on this head unit), not an accessory-protocol problem. See docs/car-usb.md.
+            AudioDeviceInfo[] outs=manager.getDevices(AudioManager.GET_DEVICES_OUTPUTS);
+            return Audio.unavailable("no USB audio input (inputs: "+typeList(all)+"; outputs: "+typeList(outs)+")");
+        }
         // A second USB microphone or interface makes the choice a guess.
         if (inputs>1) return Audio.unavailable("more than one USB audio input");
         AudioDeviceInfo chosen=input;
         return Audio.through(rate -> UsbPcm.open(context,chosen,null,rate));
     }
-    private static String inputTypes(AudioDeviceInfo[] all) {
+    private static String typeList(AudioDeviceInfo[] devices) {
         StringBuilder out=new StringBuilder();
-        for (AudioDeviceInfo route:all) out.append(route.getType()).append(",");
+        for (AudioDeviceInfo route:devices) out.append(route.getType()).append(",");
         return out.length()==0 ? "none" : out.substring(0,out.length()-1);
     }
 }
