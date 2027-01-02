@@ -111,4 +111,19 @@ The recorder checks routing, and the output gain is zero. A passing sample check
 adb shell pm revoke org.podbahn.app android.permission.RECORD_AUDIO
 ```
 
+## 7. USB audio: what a real head-unit run found, and what's still open
+
+A real run reached a control-only session (library, metadata and artwork all worked) but never got a USB audio input: Android reported zero USB audio input devices even after an extended wait, with authentication and the accessory-control session both working correctly.
+
+[`CarLink`](../app/src/main/java/org/podbahn/app/CarLink.java)'s Digital Audio lingo (0x0A) handling was checked against an independent reference implementation ([mojyack/libiap](https://github.com/mojyack/libiap), MIT licensed): the capability-request frame (`0x0A:0x02` → `0x0A:0x03` with a big-endian rate list) and the `TrackNewAudioAttributes` acknowledgement (`0x0A:0x04` → `AccessoryAck` with `status=0, id=4`) both match that reference's documented frame formats exactly. That library also confirms sample-rate negotiation is gated on authentication completing first, which this session's authentication did. On the evidence available, the app's own iAP-level audio negotiation is not the cause.
+
+That points the remaining gap below the accessory protocol entirely, most likely one of:
+- The head unit's kernel not binding a USB Audio Class driver to the interface at all (check `adb shell cat /proc/asound/cards` right after the switch; no card listed for the iPod means the kernel never created the device, which the app cannot fix).
+- A vendor `audio_policy_configuration.xml` missing an `AUDIO_DEVICE_IN_USB_*` module for this port, a known failure mode on other Android/automotive boards reported as *"could not find HW module for device type AUDIO_DEVICE_OUT_USB_HEADSET"* in unrelated vendor bug reports.
+- A head-unit-specific "disable USB audio routing" developer setting.
+
+[`AndroidHardware.audio()`](../app/src/main/java/org/podbahn/app/AndroidHardware.java) now logs every input **and** output `AudioDeviceInfo` type Android reports when no USB input is found, so the next run's report settles which of these it is instead of leaving "no USB audio input" as a dead end.
+
+Separately, the real run needed several retries to connect at all. Unrelated public research into two recent fixes in a Rockbox/RepriseOS fork ([`4ce5cea`](https://github.com/ciroiriarte/rockbox/commit/4ce5cea23135a5b4511ca02dc2a25638ce2d8b52), rejecting an echoed iPod-only notification that previously fell through into `PlayCurrentSelection`; [`42c52f8`](https://github.com/ciroiriarte/rockbox/commit/42c52f8f6af49f21c295ed9d5bbab17ce3e8f5b8), accepting `SetiPodPreferences`/`GetiPodPreferences` classes the firmware didn't implement, previously causing *"disconnected and retried in an endless loop"*) describes matching symptoms. Confirmed: PodBahn's own code never sends the frames either bug is about (`0x29`/`0x2B` General-lingo preference commands, or an echoed Extended-Interface `0x0027`), so this isn't a bug in this app — but if the iPod's RepriseOS build predates these fixes (marked "not submitted yet" to upstream Rockbox as of late 2026), it's worth checking and updating, since the symptom match is real even though the trigger in PodBahn's own traffic isn't.
+
 Disconnect ends the session. Reconnect requires discovery and explicit selection. Use the [troubleshooting table](hardware-test.md) before repeating a failure.
