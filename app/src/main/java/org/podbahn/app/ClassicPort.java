@@ -76,9 +76,16 @@ final class ClassicPort implements BootSequence.Port {
             ClassicSwitch.checkDescriptors(active,config,iface,configs);
             for (StorageVolume vol:context.getSystemService(StorageManager.class).getStorageVolumes())
                 if (vol.isRemovable()) ClassicSwitch.checkRemovableVolume(vol.getState());
-            if (probe.activeConfiguration()!=active || !usb.setConfiguration(target) ||
-                    probe.activeConfiguration()!=config)
+            if (probe.activeConfiguration()!=active || !usb.setConfiguration(target))
                 throw new IOException("switch not confirmed; refresh USB report");
+            // A passthrough link (real hardware reached through an extra USB layer) can take a
+            // moment to report the new configuration back; a bare host would already show it.
+            int seen = probe.activeConfiguration();
+            for (int tries=0; seen!=config && tries<10; tries++) {
+                android.os.SystemClock.sleep(200);
+                seen = probe.activeConfiguration();
+            }
+            if (seen!=config) throw new IOException("switch not confirmed; refresh USB report");
         } finally { if (usb!=null) usb.close(); }
     }
 }
