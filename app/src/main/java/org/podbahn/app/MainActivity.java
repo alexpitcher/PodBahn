@@ -31,6 +31,7 @@ public final class MainActivity extends ComponentActivity {
     private final ExecutorService inspections = Executors.newSingleThreadExecutor();
     private Future<?> inspection;
     private int generation;
+    private boolean sweeping;
     private final BroadcastReceiver receiver = new BroadcastReceiver() {
         @Override public void onReceive(Context context, Intent intent) {
             if (USB_PERMISSION.equals(intent.getAction())) {
@@ -43,7 +44,7 @@ public final class MainActivity extends ComponentActivity {
     @Override public void onCreate(Bundle state) {
         super.onCreate(state);
         manager = (UsbManager) getSystemService(USB_SERVICE);
-        ui.install(this, this::finish, this::refresh, this::share);
+        ui.install(this, this::finish, this::refresh, this::share, this::sweep);
         IntentFilter filter = new IntentFilter(USB_PERMISSION);
         filter.addAction(UsbManager.ACTION_USB_DEVICE_ATTACHED);
         filter.addAction(UsbManager.ACTION_USB_DEVICE_DETACHED);
@@ -67,7 +68,7 @@ public final class MainActivity extends ComponentActivity {
         // A running session owns the device: reading the report must not open it again.
         if (app.controller().getActive()) {
             currentReport=session+"\nUSB descriptors are not re-read while the iPod is in use.";
-            ui.update("iPod session active", currentReport, new ArrayList<>());
+            ui.update("iPod session active", currentReport, new ArrayList<>(), true, sweeping);
             return;
         }
         currentReport = session+"\nInspection in progress. Refresh again after connecting the iPod.";
@@ -190,6 +191,15 @@ public final class MainActivity extends ComponentActivity {
             return;
         }
         out.append("Active configuration not present in Android enumeration.\n");
+    }
+    /** Runs every read endpoint the app knows against the live, authenticated device. */
+    private void sweep() {
+        PodBahnApp app=(PodBahnApp)getApplication();
+        if (sweeping || !app.controller().getActive()) return;
+        sweeping=true;
+        currentReport=app.health().report()+"\nRunning full endpoint sweep…";
+        ui.update("Running endpoint sweep…", currentReport, new ArrayList<>(), true, true);
+        app.controller().sweep(() -> { sweeping=false; refresh(); });
     }
     private void request(UsbDevice d) {
         try {

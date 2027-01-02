@@ -65,6 +65,17 @@ internal class LiveController(context: Context, private val hardware: Hardware, 
     /** A device is in use, or being connected. */
     val active: Boolean get() = connection != null
 
+    /** Runs the Debug screen's full endpoint sweep against the live session, if there is one.
+     * Safe to call from any thread; onDone always runs on the main thread afterwards. */
+    fun sweep(onDone: Runnable = Runnable {}) {
+        val current = connection
+        if (current == null) { main.post(onDone); return }
+        current.worker.post {
+            current.source?.let { if (!current.cancelled) it.sweep() }
+            main.post(onDone)
+        }
+    }
+
     fun start() {
         if (!watching) {
             watching = true

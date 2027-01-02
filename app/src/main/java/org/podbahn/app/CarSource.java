@@ -211,6 +211,48 @@ final class CarSource implements AutoCloseable {
         } catch (IOException | RuntimeException ex) { fail(ex); }
         return 0;
     }
+    /**
+     * Exercises every read endpoint the app uses against the live, authenticated device, logging
+     * each call's result or refusal. Never starts, stops or changes what is playing. A genuine
+     * link failure (not a refusal) aborts the rest of the sweep and ends the session, same as any
+     * other command would.
+     */
+    void sweep() {
+        if (closed) { health.note("sweep: session closed, nothing to test"); return; }
+        health.note("sweep: starting full endpoint sweep");
+        try {
+            library.reset();
+            health.note("sweep: reset ok");
+            for (CarLibrary.Category c : CarLibrary.Category.values()) {
+                try {
+                    long n = library.count(c);
+                    if (n <= 0) { health.note("sweep: "+c+" count=0"); continue; }
+                    List<String> sample = library.page(c, 0, (int) Math.min(5, n));
+                    health.note("sweep: "+c+" count="+n+" sample="+sample);
+                } catch (CarLink.Refused ex) {
+                    health.note("sweep: "+c+" refused");
+                }
+            }
+            try {
+                health.note("sweep: artwork formats="+library.formats());
+            } catch (CarLink.Refused ex) {
+                health.note("sweep: artwork formats refused");
+            }
+        } catch (IOException | RuntimeException ex) {
+            health.note("sweep: aborted: "+ex.getMessage());
+            fail(ex);
+            return;
+        }
+        ArtworkImage art = artwork();
+        health.note("sweep: current-track artwork "+(art==null ? "unavailable" : art.width+"x"+art.height));
+        health.note("sweep: queue size="+queueSize());
+        probeSeeking();
+        health.note("sweep: seekable="+seekable);
+        PlayerSession.Snapshot s=latest;
+        health.note("sweep: snapshot "+(s==null ? "none" : "title="+s.title+" artist="+s.artist+
+            " album="+s.album+" playing="+s.playing+" elapsed="+s.elapsedMs+" duration="+s.durationMs));
+        health.note("sweep: complete");
+    }
     /** Artwork for the playing track, or null. Never ends a session for missing art. */
     ArtworkImage artwork() {
         if (closed || latest==null || latest.index==PlayerSession.NO_TRACK || latest.index>Integer.MAX_VALUE) return null;
