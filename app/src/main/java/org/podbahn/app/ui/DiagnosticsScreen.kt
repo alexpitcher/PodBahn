@@ -25,26 +25,30 @@ import androidx.compose.ui.unit.sp
 
 data class DeviceRow(val title: String, val detail: String, val onClick: Runnable)
 data class DiagnosticsState(val status: String = "Waiting for an iPod", val report: String = "",
-                            val devices: List<DeviceRow> = emptyList())
+                            val devices: List<DeviceRow> = emptyList(),
+                            val sweepAvailable: Boolean = false, val sweeping: Boolean = false)
 
 /** Small bridge so the existing Java USB permission and report logic stays intact. */
 class DiagnosticsController {
     private var model by mutableStateOf(DiagnosticsState())
-    fun install(activity: ComponentActivity, onBack: Runnable, onRefresh: Runnable, onShare: Runnable) {
+    fun install(activity: ComponentActivity, onBack: Runnable, onRefresh: Runnable, onShare: Runnable,
+                onSweep: Runnable) {
         activity.setContent {
             PodBahnTheme {
-                DiagnosticsScreen(model, { onBack.run() }, { onRefresh.run() }, { onShare.run() })
+                DiagnosticsScreen(model, { onBack.run() }, { onRefresh.run() }, { onShare.run() }, { onSweep.run() })
             }
         }
     }
-    fun update(status: String, report: String, devices: List<DeviceRow>) {
-        model = DiagnosticsState(status, report, devices.toList())
+    @JvmOverloads
+    fun update(status: String, report: String, devices: List<DeviceRow>,
+               sweepAvailable: Boolean = false, sweeping: Boolean = false) {
+        model = DiagnosticsState(status, report, devices.toList(), sweepAvailable, sweeping)
     }
 }
 
 @Composable
 fun DiagnosticsScreen(state: DiagnosticsState, onBack: () -> Unit, onRefresh: () -> Unit,
-                      onShare: () -> Unit, modifier: Modifier = Modifier) {
+                      onShare: () -> Unit, onSweep: () -> Unit, modifier: Modifier = Modifier) {
     BoxWithConstraints(modifier.fillMaxSize().background(Color.Black).safeDrawingPadding()) {
         val landscape = maxWidth > maxHeight
         Column(Modifier.fillMaxSize()) {
@@ -59,11 +63,11 @@ fun DiagnosticsScreen(state: DiagnosticsState, onBack: () -> Unit, onRefresh: ()
                 if (landscape) {
                     Row(Modifier.weight(1f).fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(16.dp)) {
                         DevicesPanel(state, onRefresh, Modifier.weight(1f).fillMaxHeight())
-                        ReportPanel(state, onShare, Modifier.weight(1.3f).fillMaxHeight())
+                        ReportPanel(state, onShare, onSweep, Modifier.weight(1.3f).fillMaxHeight())
                     }
                 } else {
                     DevicesPanel(state, onRefresh, Modifier.weight(1f).fillMaxWidth())
-                    ReportPanel(state, onShare, Modifier.weight(1f).fillMaxWidth())
+                    ReportPanel(state, onShare, onSweep, Modifier.weight(1f).fillMaxWidth())
                 }
             }
         }
@@ -106,12 +110,16 @@ private fun DevicesPanel(state: DiagnosticsState, onRefresh: () -> Unit, modifie
 }
 
 @Composable
-private fun ReportPanel(state: DiagnosticsState, onShare: () -> Unit, modifier: Modifier) {
+private fun ReportPanel(state: DiagnosticsState, onShare: () -> Unit, onSweep: () -> Unit, modifier: Modifier) {
     Column(modifier, verticalArrangement = Arrangement.spacedBy(10.dp)) {
         Well("Connection report", Color(0xff0b0c0e), Modifier.weight(1f).fillMaxWidth()) {
             Text(state.report, color = Color.LightGray, fontSize = 13.sp, letterSpacing = 0.sp, fontFamily = FontFamily.Monospace,
                 modifier = Modifier.padding(16.dp))
         }
+        if (!state.sweepAvailable) Text("Connect and authenticate an iPod to run a full endpoint sweep.",
+            color = Color.DarkGray, fontSize = 13.sp, modifier = Modifier.padding(horizontal = 4.dp))
+        AluButton(if (state.sweeping) "Running sweep…" else "Run full endpoint sweep", Modifier.fillMaxWidth(),
+            primary = state.sweepAvailable, action = { if (state.sweepAvailable && !state.sweeping) onSweep() })
         AluButton("Share redacted report", Modifier.fillMaxWidth(), action = onShare)
     }
 }
@@ -121,7 +129,7 @@ private fun ReportPanel(state: DiagnosticsState, onShare: () -> Unit, modifier: 
 fun DiagnosticsPreview() {
     PodBahnTheme {
         DiagnosticsScreen(DiagnosticsState(report = "PodBahn 0.1.0 — USB diagnostic\nAndroid API: 34\nUSB host: true\n\nNo configuration or interface changes attempted."),
-            {}, {}, {})
+            {}, {}, {}, {})
     }
 }
 
@@ -131,6 +139,6 @@ fun ConnectedDiagnosticsPreview() {
     PodBahnTheme {
         DiagnosticsScreen(DiagnosticsState("1 Apple USB device(s) · iAP capability unknown",
             "Apple USB — example device\nPermission: false",
-            listOf(DeviceRow("Apple USB (example)", "Tap to grant USB permission", Runnable {}))), {}, {}, {})
+            listOf(DeviceRow("Apple USB (example)", "Tap to grant USB permission", Runnable {}))), {}, {}, {}, {})
     }
 }
