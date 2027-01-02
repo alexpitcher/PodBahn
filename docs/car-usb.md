@@ -1,6 +1,6 @@
 # Direct USB on Android
 
-[Home](../README.md) · [Mac first connection](first-contact.md) · [Acceptance log](hardware-test.md) · [Backend reference](architecture.md)
+[Home](../README.md) · [Mac first connection](first-contact.md) · [Acceptance log](hardware-test.md) · [Backend reference](architecture.md) · [Emulator passthrough findings](windows-emulator-passthrough.md)
 
 Use this guide with a **physical Android USB host** and a stock iPod. Keep the vehicle parked.
 
