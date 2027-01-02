@@ -29,7 +29,7 @@ On an Android device or head unit: install, plug the iPod in, allow the two prom
 | Real iPod: identification and remote control | Classic and nano 2G over WSL: Extended Interface refused without authentication, so no tracks, browsing or seek. Classic plays and pauses from the Simple Remote; nano playback not confirmed. [Details](docs/authentication.md) |
 | Real iPod: sound | Classic and nano 2G: USB audio captured without authentication was silent. The screen says "Control only", with the reason, when no audio route exists |
 | Real iPod: seek | Untested, and may be refused: other implementations require accessory authentication for it. The bar then stops being draggable |
-| Mac USB passthrough to the emulator | Untested on macOS; Windows emulator attachment failed in bench trials |
+| Mac USB passthrough to the emulator | Untested on macOS. On Windows, the storage-mode switch fails over QEMU's USB passthrough; [details](docs/windows-emulator-passthrough.md) |
 | Playback with another app in front | Not supported; Android silences the capture in the background |
 | iPods that demand authentication | Not supported. The app is meant to say so, but would probably report a Classic as failing to connect |
 | Eonon head unit, BMW buttons, ignition cycles | Untested |
