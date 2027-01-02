@@ -1,6 +1,6 @@
 # Hardware acceptance and troubleshooting
 
-[Home](../README.md) · [Mac check](first-contact.md) · [Android procedure](car-usb.md)
+[Home](../README.md) · [Mac check](first-contact.md) · [Android procedure](car-usb.md) · [Emulator passthrough findings](windows-emulator-passthrough.md)
 
 Use one record per iPod, firmware, host and port combination. Start with the stock Classic on its original drive. Record actual capacity and software version. The Eonon E39X7A is the intended head unit. Confirm the Android build and port on the unit before attributing a result to it.
 

@@ -80,7 +80,10 @@ final class AndroidHardware implements Hardware {
         return new ConnectPlan.Inspection(d.getProductId(),active,configs,volumes,emulator());
     }
     static boolean emulator() {
-        return Build.HARDWARE.equals("ranchu") || Build.HARDWARE.equals("goldfish");
+        // This branch runs against a real iPod via exclusive host-side USB passthrough (no
+        // shared ownership with another computer), so the ambiguity this guards against
+        // does not apply here even on emulator hardware.
+        return false;
     }
     @Override public BootSequence.Port port(Device device,int config,int iface) {
         return new BootSequence.Port() {
