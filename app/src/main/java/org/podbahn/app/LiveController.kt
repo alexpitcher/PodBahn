@@ -227,6 +227,16 @@ internal class LiveController(context: Context, private val hardware: Hardware, 
         try {
             var seen = hardware.inspect(current.device)
             health.reached("USB inspected")
+            // Wait for Android to finish picking the disk up before judging whether it is released.
+            val started = SystemClock.elapsedRealtime()
+            while (!current.cancelled && ConnectPlan.settling(seen)) {
+                val limit = if (seen.removableVolumes.isEmpty()) hardware.appearMillis() else hardware.checkMillis()
+                if (SystemClock.elapsedRealtime() - started >= limit) break
+                progress(current, "Waiting for Android to finish reading the iPod's storage…")
+                SystemClock.sleep(250)
+                seen = hardware.inspect(current.device)
+            }
+            if (current.cancelled) return
             health.note("product=%04x active_config=%d configs_seen=%d volumes=%s".format(
                 seen.product, seen.active, seen.configs.size, seen.removableVolumes))
             for (c in seen.configs) health.note(
@@ -295,10 +305,12 @@ internal class LiveController(context: Context, private val hardware: Hardware, 
                     break
                 } catch (e: IOException) {
                     val auth = link.state() == CarLink.State.AUTH_REQUIRED
-                    val refused = auth || e.message.orEmpty().contains("general command refused")
+                    val noAudio = e.message.orEmpty().contains("unsupported audio event")
+                    val refused = auth || noAudio || e.message.orEmpty().contains("general command refused")
                     current.source = null
                     // An authentication demand will not go away by asking for less audio or seeking.
-                    offer = if (auth) offers.indexOfFirst { it.first == 0 }.let { if (it > offer) it else offers.size }
+                    health.note("offer rate=$rate seeking=$seeking failed: ${e.message}")
+                    offer = if (auth || noAudio && rate != 0) offers.indexOfFirst { it.first == 0 }.let { if (it > offer) it else offers.size }
                             else offer + 1
                     if (!refused || current.cancelled || offer >= offers.size) {
                         if (auth) return stop(current, "This iPod requires authentication",

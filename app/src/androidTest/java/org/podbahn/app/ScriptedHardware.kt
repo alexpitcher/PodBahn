@@ -78,6 +78,8 @@ internal class ScriptedHardware(val ipod: ScriptedIpod = ScriptedIpod()) : Hardw
 
     override fun audioPermitted() = true
     override fun settleMillis() = 50L
+    override fun appearMillis() = 100L
+    override fun checkMillis() = 100L
     override fun audio(): Hardware.Audio {
         audioProblem?.let { return Hardware.Audio.unavailable(it) }
         return Hardware.Audio.through { rate ->

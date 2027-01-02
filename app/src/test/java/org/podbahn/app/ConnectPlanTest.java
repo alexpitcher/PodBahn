@@ -33,6 +33,24 @@ public class ConnectPlanTest {
         assertTrue(plan.capture);
         assertEquals(2,plan.iface);
     }
+    @Test public void theEjectCommandIsABulkOnlyWrapper() {
+        byte[] eject=ClassicSwitch.command(2,0x1B,0,0,0,2,0);
+        assertEquals(31,eject.length);
+        assertEquals("USBC",new String(eject,0,4,java.nio.charset.StandardCharsets.US_ASCII));
+        assertEquals(6,eject[14]);
+        assertEquals(0x1B,eject[15]);
+        assertEquals(2,eject[19]);
+    }
+    @Test public void aDiskStillBeingPickedUpIsWaitedFor() {
+        assertTrue(settling(1,NONE));
+        assertTrue(settling(1,Arrays.asList("checking")));
+        assertFalse(settling(1,Arrays.asList("mounted")));
+        assertFalse(settling(1,Arrays.asList("unmounted")));
+        assertFalse(settling(2,NONE));
+    }
+    private static boolean settling(int active,List<String> volumes) {
+        return ConnectPlan.settling(new ConnectPlan.Inspection(0x1261,active,Arrays.asList(DISK,CAR),volumes,false));
+    }
     @Test public void aClassicInDiskModeSwitchesOnlyWhenTheHostHasReleasedStorage() {
         ConnectPlan plan=decide(0x1261,1,Arrays.asList("unmounted","removed"),false);
         assertTrue(plan.switching);

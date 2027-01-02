@@ -49,6 +49,15 @@ final class ClassicSwitch {
         if (active<=0 || active==target || !disk || !found || !input || !capture)
             throw new IOException("unexpected source or target configuration");
     }
+    /** A mass-storage command wrapper with no data stage (USB bulk-only transport). */
+    static byte[] command(int tag,int... block) {
+        byte[] out=new byte[31];
+        out[0]='U'; out[1]='S'; out[2]='B'; out[3]='C';
+        out[4]=(byte)tag;
+        out[14]=(byte)block.length;
+        for (int i=0;i<block.length;i++) out[15+i]=(byte)block[i];
+        return out;
+    }
     /** A switch needs one unambiguous device. */
     static void checkSole(int matches) throws IOException {
         if (matches!=1) throw new IOException("need exactly one matching Apple device");

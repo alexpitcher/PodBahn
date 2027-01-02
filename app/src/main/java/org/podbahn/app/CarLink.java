@@ -58,15 +58,16 @@ final class CarLink implements PlayerSession.Transport, Closeable {
     private void audio(byte[] p,long end) throws IOException {
         if (advertised==0) throw new IOException("unexpected audio negotiation");
         if (p.length==2 && p[1]==2) {
-            int other=advertised==44100?48000:44100;
-            send(dualRate ? Iap.frame(10,3,0,0,advertised>>>8,advertised&255,0,0,other>>>8,other&255)
+            // With more than one rate allowed, offer 32, 44.1 and 48 kHz: this iPod answered
+            // a two-rate list with "bad parameter".
+            send(dualRate ? Iap.frame(10,3,0,0,0x7D,0x00,0,0,0xAC,0x44,0,0,0xBB,0x80)
                           : Iap.frame(10,3,0,0,advertised>>>8,advertised&255),end);
             capsSent=true;
-        } else if (p.length>=6 && p[1]==4 && (Iap.number(p,2)==advertised ||
-                (dualRate && (Iap.number(p,2)==44100 || Iap.number(p,2)==48000)))) {
+        } else if (p.length>=6 && p[1]==4 && (Iap.number(p,2)==advertised || (dualRate &&
+                (Iap.number(p,2)==32000 || Iap.number(p,2)==44100 || Iap.number(p,2)==48000)))) {
             audioRate=(int)Iap.number(p,2);
             send(Iap.frame(10,0,0,4),end);
-        } else throw new IOException("unsupported audio event or sample rate");
+        } else throw new IOException("unsupported audio event or sample rate: "+Iap.hexDebug(p));
     }
 
     CarLink(Reports io, HidFraming input, HidFraming output) {
@@ -124,7 +125,12 @@ final class CarLink implements PlayerSession.Transport, Closeable {
                     id>>>24,id>>>16&255,id>>>8&255,id&255),end);
                 generalAck(19,end);
                 if (provider!=null && !authenticated) {
-                    collect(end, f -> { throw new IOException("authentication incomplete"); },true);
+                    collect(end, f -> {
+                        byte[] p=Iap.payload(f);
+                        // A late success reply to an earlier identification is harmless.
+                        if (p.length==4 && p[0]==0 && p[1]==2 && p[2]==0 && p[3]==19) return false;
+                        throw new IOException("authentication incomplete, got "+Iap.hexDebug(p));
+                    },true);
                 }
                 if (provider!=null) end = nanos.getAsLong() + TimeUnit.SECONDS.toNanos(4);
                 if (!simple) {
@@ -151,7 +157,7 @@ final class CarLink implements PlayerSession.Transport, Closeable {
             byte[] p=Iap.payload(frame);
             if (p.length==8 && p[0]==0 && p[1]==2 && p[2]==6 && p[3]==cmd) return false; // pending
             if (p.length!=4 || p[0]!=0 || p[1]!=2 || p[2]!=0 || p[3]!=cmd)
-                throw new IOException("general command refused: "+cmd);
+                throw new IOException("general command refused: "+cmd+", got "+Iap.hexDebug(p));
             return true;
         });
     }
