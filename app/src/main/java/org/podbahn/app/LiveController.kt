@@ -81,10 +81,14 @@ internal class LiveController(context: Context, private val hardware: Hardware, 
         requested = null
         val device = hardware.devices().firstOrNull { it.key == key }
         if (device != null && !hardware.permitted(device)) {
+            health.note("USB permission denied")
             denied = key
             ui = PlayerUiState(Stage.BLOCKED, "USB access was not allowed",
                 "PodBahn needs it to talk to the iPod.", Remedy.RETRY)
-        } else discover()
+        } else {
+            health.note("USB permission granted")
+            discover()
+        }
     }
 
     /** Safe to call at any time: a repeated intent or event never starts a second session. */
@@ -116,11 +120,13 @@ internal class LiveController(context: Context, private val hardware: Hardware, 
         if (!hardware.permitted(device)) {
             if (requested == device.key) return
             requested = device.key
+            health.note("device found: product=%04x, requesting USB permission".format(device.product))
             ui = PlayerUiState(Stage.PERMISSION, "Allow USB access", "Accept the system prompt to read the iPod.")
             hardware.requestPermission(device)
             return
         }
         requested = null
+        health.note("device found: product=%04x, permission already granted".format(device.product))
         connect(device)
     }
 
@@ -210,7 +216,13 @@ internal class LiveController(context: Context, private val hardware: Hardware, 
         try {
             var seen = hardware.inspect(current.device)
             health.reached("USB inspected")
+            health.note("product=%04x active_config=%d configs_seen=%d volumes=%s".format(
+                seen.product, seen.active, seen.configs.size, seen.removableVolumes))
+            for (c in seen.configs) health.note(
+                "  config %d: %d interface(s), classes=%s".format(
+                    c.id, c.interfaces.size, c.interfaces.joinToString(",") { it.cls.toString() }))
             var plan = ConnectPlan.decide(seen)
+            health.note("plan: block=${plan.block} config=${plan.config} iface=${plan.iface} switching=${plan.switching} capture=${plan.capture}")
             if (plan.block != null) return block(current, plan.block)
             if (plan.capture && !hardware.audioPermitted() && !askedAudio) {
                 main.post {
@@ -230,7 +242,9 @@ internal class LiveController(context: Context, private val hardware: Hardware, 
                 progress(current, "Checking the storage is released…")
                 SystemClock.sleep(hardware.settleMillis())
                 seen = hardware.inspect(current.device)
+                health.note("re-inspect before switch: active_config=${seen.active} volumes=${seen.removableVolumes}")
                 plan = ConnectPlan.decide(seen)
+                health.note("plan after re-inspect: block=${plan.block} config=${plan.config} iface=${plan.iface}")
                 if (plan.block != null) return block(current, plan.block)
             }
             val audio = plan.capture && hardware.audioPermitted()
@@ -240,6 +254,7 @@ internal class LiveController(context: Context, private val hardware: Hardware, 
                 else -> "Starting the accessory session…"
             })
             if (plan.switching) switchedAt = SystemClock.elapsedRealtime()
+            health.note("opening port: config=${plan.config} iface=${plan.iface} switching=${plan.switching} storage_released=${ConnectPlan.released(seen.removableVolumes)}")
             val port = hardware.port(current.device, plan.config, plan.iface)
             var link = BootSequence().connect(port, plan.switching,
                 ConnectPlan.released(seen.removableVolumes), audio)
