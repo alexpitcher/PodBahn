@@ -39,4 +39,6 @@ interface Hardware {
     default long appearMillis() { return 15000; }
     /** How long a listed volume may take to be checked and mounted. */
     default long checkMillis() { return 90000; }
+    /** How long a USB audio input device may take to appear after the HID session starts. */
+    default long audioAppearMillis() { return 20000; }
 }
